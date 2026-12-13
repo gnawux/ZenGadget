@@ -1,0 +1,15 @@
+# Round-screen UI concept
+
+Open [the offline concept preview](round-screen-concept.html) in a browser. It uses mock data and shows all three screens side by side when space allows.
+
+The first prototype uses a 480 × 480 round touch display and sports-watch-inspired pages. Each page answers one question:
+
+| Page | Layout |
+| --- | --- |
+| Quota | Show remaining quota as both an outer arc and a large central percentage. Put the reset countdown beneath it; do not add a second ring. |
+| Account | Stack PayGo balance and current session count in two rows so both values have enough room. |
+| Requests | Place the 24-hour chart across the widest part of the circle. Show the total and the peak per two-hour bucket below it. |
+
+Start on Quota. Swipe left or right between pages without automatic rotation. Add model usage and allocation later on a separate page. Do not assume provider data is available yet; keep the first UI usable with mock data.
+
+See the [prototype parts list](../hardware/prototype-bom.md) for the proposed board and bring-up plan.

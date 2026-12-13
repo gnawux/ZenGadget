@@ -23,6 +23,8 @@ These are candidate features. The first release scope and data availability are 
 
 ## Next Steps
 
+See the [round-screen UI concept](docs/round-screen-concept.md) and [prototype parts list](hardware/prototype-bom.md).
+
 1. Decide what the first version should show and what it needs for display, power, and placement, then make a shopping list.
 2. Prototype the hardware and confirm component placement, dimensions, and connector access before designing the enclosure.
 3. Use mock data to try out the interface, then investigate service APIs and connect the data they actually provide.
