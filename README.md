@@ -2,7 +2,7 @@
 
 English · [简体中文](README.zh-CN.md)
 
-ZenGadget is a planned ESP32 desk gadget for checking ZenMux or other AI service usage at a glance. The project is just getting started: no parts have been selected, no purchases are planned yet, and we aren't assuming the services expose the data we need.
+ZenGadget is an ESP32 desk gadget prototype for checking ZenMux or other AI service usage at a glance. We are starting with mock data and do not assume the services expose the data we need.
 
 ## What It Might Show
 
@@ -21,10 +21,15 @@ These are candidate features. The first release scope and data availability are 
 | `firmware/` | ESP32 software for display, connectivity, and data integration |
 | `docs/` | Requirements, design decisions, and notes that span multiple parts of the project |
 
+## Supported Hardware
+
+- **Waveshare ESP32-S3-Touch-LCD-2.8C (SKU 29086):** 480 × 480 round LCD for desk use.
+- **Waveshare ESP32-S3-Touch-AMOLED-1.75C (SKU 33691):** 466 × 466 round AMOLED with an included battery for portable use.
+
+Both boards have been ordered; firmware support has not yet been verified on-device. See [board specs and acceptance tests](hardware/supported-boards.md) and the [prototype parts list](hardware/prototype-bom.md).
+
 ## Next Steps
 
-See the [round-screen UI concept](docs/round-screen-concept.md) and [prototype parts list](hardware/prototype-bom.md).
-
-1. Decide what the first version should show and what it needs for display, power, and placement, then make a shopping list.
-2. Prototype the hardware and confirm component placement, dimensions, and connector access before designing the enclosure.
-3. Use mock data to try out the interface, then investigate service APIs and connect the data they actually provide.
+1. Build the shared [round-screen UI](docs/round-screen-concept.md) with mock data while the boards ship.
+2. Verify both boards on arrival and measure them before designing a stand or enclosure.
+3. Investigate service APIs and integrate the data they make available.

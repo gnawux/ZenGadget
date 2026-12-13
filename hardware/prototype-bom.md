@@ -1,23 +1,18 @@
 # Round-screen prototype parts list
 
-Proposed bench setup: one USB-powered integrated display board, without a battery or custom enclosure.
+The two boards below have been ordered. See [supported hardware targets](supported-boards.md) for specifications, vendor examples and the on-device acceptance checklist.
 
-| Item | Quantity | What to buy |
+| Item | Quantity | Variant or accessory |
 | --- | --- | --- |
-| Integrated board | 1 | Waveshare **ESP32-S3-Touch-LCD-2.1**, **flat touch panel**, **SKU 28169**. The 480 × 480 round LCD, single-point capacitive touch, ESP32-S3, 16 MB flash and 8 MB PSRAM are on the same board. Do not substitute curved SKU 30697 for enclosure sizing. |
-| USB data cable | 1 if needed | USB-C at the board end; match the other end to the development computer. Use a known data-capable cable, not a charge-only cable. The listed package does not include a USB cable. |
+| Desk display | 1 ordered | Waveshare **ESP32-S3-Touch-LCD-2.8C**, **SKU 29086** (with touch). |
+| Portable display | 1 ordered | Waveshare **ESP32-S3-Touch-AMOLED-1.75C**, **SKU 33691** (battery included). |
+| USB data cable | 1 shared, or 2 for simultaneous use | USB-C at the board end; match the other end to the computer or adapter. Neither package lists a USB data cable. |
 | USB power adapter | 1 if needed | Reuse a 5 V USB adapter for standalone desk use. Not needed for initial development from the computer. |
 
-The vendor's package lists the board, one 12-pin SH1.0 cable and two 4-pin SH1.0 cables. No separate ESP32, LCD, touch controller, programmer, breadboard, battery or SD card is needed for the first UI prototype.
+The 2.8C package lists the board and SH1.0 breakout cables. The ordered 1.75C package includes the device, a lanyard and the battery. No separate ESP32, display, touch controller, programmer, breadboard, battery or SD card is needed for the first UI prototype.
 
-Wait to buy mounting hardware, rubber feet or printing material until the board arrives. Measure the face, mounting points, rear clearance and USB cable exit before designing the enclosure. The flat version's vendor drawing shows a nominal 75 mm front diameter and 53.28 mm visible diameter.
+Wait for the boards before buying mounting hardware or printing material. Measure the 2.8C for a desk stand or back cover. Keep the 1.75C in its original case and decide after testing whether it needs a dock.
 
 ## While the board ships
 
-Start with mock data and build the three [concept pages](../docs/round-screen-concept.md). Use the vendor's ESP-IDF and LVGL examples as board and UI references. On arrival, flash the vendor example first to check the display, touch and orientation, then try the ZenGadget firmware. A successful build does not verify touch or display behavior on the physical board.
-
-## Vendor references
-
-- [Waveshare China store — flat SKU 28169](https://www.waveshare.net/shop/ESP32-S3-Touch-LCD-2.1.htm)
-- [Waveshare product specifications, dimensions and package contents](https://www.waveshare.com/esp32-s3-touch-lcd-2.1.htm?sku=28169)
-- [Waveshare board documentation and examples](https://www.waveshare.com/wiki/ESP32-S3-Touch-LCD-2.1)
+Start with mock data and build the three [concept pages](../docs/round-screen-concept.md). Use the [board-specific bring-up checklist](supported-boards.md#on-device-acceptance-checklist) once each board arrives.

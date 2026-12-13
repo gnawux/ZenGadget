@@ -2,7 +2,7 @@
 
 Open [the offline concept preview](round-screen-concept.html) in a browser. It uses mock data and shows all three screens side by side when space allows.
 
-The first prototype uses a 480 × 480 round touch display and sports-watch-inspired pages. Each page answers one question:
+The first prototype targets two round touch displays, 480 × 480 and 466 × 466, with shared sports-watch-inspired pages. Each page answers one question:
 
 | Page | Layout |
 | --- | --- |
@@ -12,4 +12,4 @@ The first prototype uses a 480 × 480 round touch display and sports-watch-inspi
 
 Start on Quota. Swipe left or right between pages without automatic rotation. Add model usage and allocation later on a separate page. Do not assume provider data is available yet; keep the first UI usable with mock data.
 
-See the [prototype parts list](../hardware/prototype-bom.md) for the proposed board and bring-up plan.
+See the [supported hardware targets](../hardware/supported-boards.md) for board differences and bring-up tests.
