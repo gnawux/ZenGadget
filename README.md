@@ -18,7 +18,7 @@ These are candidate features. The first release scope and data availability are 
 | --- | --- |
 | `hardware/` | ESP32 and peripheral selection, shopping list, wiring, and prototype notes |
 | `enclosure/` | Dimensions, models, and print files for the 3D-printed enclosure |
-| `firmware/` | ESP32 software for display, connectivity, and data integration |
+| [`firmware/`](firmware/README.md) | ESP32 software, offline dashboard, and build instructions |
 | `docs/` | Requirements, design decisions, and notes that span multiple parts of the project |
 
 ## Supported Hardware
@@ -30,6 +30,6 @@ Both boards have been ordered; firmware support has not yet been verified on-dev
 
 ## Next Steps
 
-1. Build the shared [round-screen UI](docs/round-screen-concept.md) with mock data while the boards ship.
-2. Verify both boards on arrival and measure them before designing a stand or enclosure.
-3. Investigate service APIs and integrate the data they make available.
+1. The shared round-screen dashboard builds for both boards. The [desktop simulator](firmware/README.md#desktop-simulator) can also preview live ZenMux data.
+2. On arrival, follow the [bring-up plan](docs/development-plan.md#after-arrival) to verify display and touch. Measure both boards before designing a stand or enclosure.
+3. After offline bring-up, use the [ZenMux API research notes](docs/zenmux-api-research.md) to guide on-device integration.

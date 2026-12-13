@@ -1,0 +1,17 @@
+#pragma once
+
+#include "lvgl.h"
+#include "dashboard_data.h"
+
+typedef enum {
+    DASHBOARD_LIVE_IDLE,
+    DASHBOARD_LIVE_REFRESHING,
+    DASHBOARD_LIVE_READY,
+    DASHBOARD_LIVE_PARTIAL,
+    DASHBOARD_LIVE_STALE,
+    DASHBOARD_LIVE_ERROR,
+} dashboard_live_status_t;
+
+void dashboard_create(lv_display_t *display);
+void dashboard_create_live(lv_display_t *display, void (*request_refresh)(void));
+void dashboard_set_live_status(dashboard_live_status_t status, const dashboard_snapshot_t *data);

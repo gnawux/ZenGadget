@@ -1,0 +1,325 @@
+#include "dashboard.h"
+
+#include <inttypes.h>
+
+#include "mock_data.h"
+
+enum { PAGE_COUNT = 3 };
+
+static const uint32_t background = 0x0B111B;
+static const uint32_t foreground = 0xF0F5FA;
+static const uint32_t secondary = 0xA8B9CC;
+static const uint32_t grid = 0x263748;
+static const uint32_t mint = 0x62F4C3;
+static const uint32_t blue = 0x77BDFF;
+static const uint32_t amber = 0xFFBE70;
+
+static struct {
+    int32_t diameter;
+    unsigned scenario;
+    uint32_t started_at;
+    void (*request_refresh)(void);
+    dashboard_live_status_t live_status;
+    bool live_data_stale;
+    dashboard_snapshot_t live_data;
+    lv_obj_t *scenario_labels[PAGE_COUNT];
+    lv_obj_t *arc;
+    lv_obj_t *quota;
+    lv_obj_t *reset;
+    lv_obj_t *weekly;
+    lv_obj_t *balance;
+    lv_obj_t *today;
+    lv_obj_t *chart;
+    lv_chart_series_t *series;
+    lv_obj_t *chart_missing;
+    lv_obj_t *chart_range;
+    lv_obj_t *total;
+    lv_obj_t *peak;
+} ui;
+
+static int32_t scaled(int32_t design_px)
+{
+    return design_px * ui.diameter / 480;
+}
+
+static void place(lv_obj_t *obj, int32_t center_x, int32_t center_y)
+{
+    lv_obj_align(obj, LV_ALIGN_CENTER, scaled(center_x - 240), scaled(center_y - 240));
+}
+
+static lv_obj_t *label(lv_obj_t *parent, const char *text, const lv_font_t *font, uint32_t color,
+                       int32_t center_x, int32_t center_y)
+{
+    lv_obj_t *obj = lv_label_create(parent);
+    lv_label_set_text(obj, text);
+    lv_obj_set_style_text_font(obj, font, 0);
+    lv_obj_set_style_text_color(obj, lv_color_hex(color), 0);
+    place(obj, center_x, center_y);
+    return obj;
+}
+
+static const dashboard_snapshot_t *current_data(void)
+{
+    return ui.request_refresh ? &ui.live_data : &mock_scenarios[ui.scenario].data;
+}
+
+static bool data_is_stale(void)
+{
+    return ui.request_refresh ? ui.live_data_stale : mock_scenarios[ui.scenario].stale;
+}
+
+static void refresh_countdown(lv_timer_t *timer)
+{
+    (void)timer;
+    const dashboard_snapshot_t *snapshot = current_data();
+    if (snapshot->window == WINDOW_UNKNOWN || data_is_stale()) {
+        lv_label_set_text(ui.reset, "Reset time unavailable");
+    } else if (snapshot->window == WINDOW_NOT_STARTED) {
+        lv_label_set_text(ui.reset, "Window not started");
+    } else {
+        uint32_t elapsed = lv_tick_elaps(ui.started_at) / 1000;
+        if (elapsed >= snapshot->reset_seconds) {
+            lv_label_set_text(ui.reset, "Awaiting next window");
+        } else {
+            unsigned remaining = snapshot->reset_seconds - elapsed;
+            lv_label_set_text_fmt(ui.reset, "Resets in %02u:%02u:%02u",
+                                  remaining / 3600, remaining / 60 % 60, remaining % 60);
+        }
+    }
+}
+
+static void set_money(lv_obj_t *obj, bool available, uint32_t cents)
+{
+    if (available) {
+        lv_label_set_text_fmt(obj, "$%" PRIu32 ".%02" PRIu32, cents / 100, cents % 100);
+    } else {
+        lv_label_set_text(obj, "--");
+    }
+}
+
+static void refresh_dashboard(void)
+{
+    const dashboard_snapshot_t *snapshot = current_data();
+    bool stale = data_is_stale();
+    bool live = ui.request_refresh != NULL;
+    uint32_t quota_color = stale ? secondary : mint;
+    for (unsigned page = 0; page < PAGE_COUNT; ++page) {
+        uint32_t color = stale ? amber : secondary;
+        if (live) {
+            static const char *const labels[] = {
+                [DASHBOARD_LIVE_IDLE] = "LIVE: TAP TO SYNC",
+                [DASHBOARD_LIVE_REFRESHING] = "LIVE: SYNCING",
+                [DASHBOARD_LIVE_READY] = "LIVE: REFRESH",
+                [DASHBOARD_LIVE_PARTIAL] = "PARTIAL: RETRY",
+                [DASHBOARD_LIVE_STALE] = "STALE: RETRY",
+                [DASHBOARD_LIVE_ERROR] = "OFFLINE: RETRY",
+            };
+            lv_label_set_text(ui.scenario_labels[page], labels[ui.live_status]);
+            if (ui.live_status == DASHBOARD_LIVE_PARTIAL || ui.live_status == DASHBOARD_LIVE_ERROR) {
+                color = amber;
+            }
+        } else {
+            lv_label_set_text_fmt(ui.scenario_labels[page], "MOCK: %s", mock_scenarios[ui.scenario].name);
+        }
+        lv_obj_set_style_text_color(ui.scenario_labels[page], lv_color_hex(color), 0);
+    }
+
+    lv_arc_set_value(ui.arc, snapshot->has_five_hour ? (int32_t)snapshot->five_hour_percent : 0);
+    lv_obj_set_style_arc_color(ui.arc, lv_color_hex(quota_color), LV_PART_INDICATOR);
+    lv_obj_set_style_text_color(ui.quota, lv_color_hex(quota_color), 0);
+    bool low_week = snapshot->has_seven_day && !stale && snapshot->seven_day_percent <= 10;
+    lv_obj_set_style_text_color(ui.weekly, lv_color_hex(low_week ? amber : secondary), 0);
+    if (snapshot->has_five_hour) {
+        lv_label_set_text_fmt(ui.quota, "%u%%", snapshot->five_hour_percent);
+    } else {
+        lv_label_set_text(ui.quota, "--");
+    }
+    if (snapshot->has_seven_day) {
+        lv_label_set_text_fmt(ui.weekly, "7-day: %u%% left%s", snapshot->seven_day_percent, low_week ? "  LOW" : "");
+    } else {
+        lv_label_set_text(ui.weekly, "7-day quota unavailable");
+    }
+    refresh_countdown(NULL);
+
+    set_money(ui.balance, snapshot->has_balance, snapshot->balance_cents);
+    set_money(ui.today, snapshot->has_cost, snapshot->today_cents);
+
+    if (!snapshot->request_buckets) {
+        lv_obj_add_flag(ui.chart, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(ui.chart_range, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_remove_flag(ui.chart_missing, LV_OBJ_FLAG_HIDDEN);
+        lv_label_set_text(ui.total, live ? "-- reported" : "-- total");
+        lv_label_set_text(ui.peak, live ? "-- peak / 1h" : "-- peak / 2h");
+        return;
+    }
+
+    uint64_t total = 0;
+    int32_t peak = 0;
+    lv_chart_set_point_count(ui.chart, (uint16_t)snapshot->request_buckets);
+    for (unsigned bucket = 0; bucket < snapshot->request_buckets; ++bucket) {
+        int32_t count = snapshot->requests[bucket];
+        if (count == UNKNOWN_REQUEST_COUNT) {
+            lv_chart_set_series_value_by_id(ui.chart, ui.series, bucket, LV_CHART_POINT_NONE);
+            continue;
+        }
+        total += count;
+        if (count > peak) {
+            peak = count;
+        }
+        lv_chart_set_series_value_by_id(ui.chart, ui.series, bucket, count);
+    }
+    int32_t ceiling = peak > INT32_MAX - 10 ? INT32_MAX : (peak / 10 + 1) * 10;
+    lv_chart_set_axis_range(ui.chart, LV_CHART_AXIS_PRIMARY_Y, 0, ceiling);
+    lv_chart_set_series_color(ui.chart, ui.series, lv_color_hex(stale ? secondary : blue));
+    lv_chart_refresh(ui.chart);
+    lv_obj_remove_flag(ui.chart, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_remove_flag(ui.chart_range, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(ui.chart_missing, LV_OBJ_FLAG_HIDDEN);
+    if (live) {
+        lv_label_set_text(ui.chart_range, "24h ending at last report");
+    } else {
+        lv_label_set_text_fmt(ui.chart_range, "24h ago     0-%" PRId32 " / 2h     Now", ceiling);
+    }
+    lv_label_set_text_fmt(ui.total, "%" PRIu64 " %s", total, live ? "reported" : "total");
+    lv_label_set_text_fmt(ui.peak, "%" PRId32 " peak / %s", peak, live ? "1h" : "2h");
+}
+
+static void next_scenario(lv_event_t *event)
+{
+    (void)event;
+    if (ui.request_refresh) {
+        ui.request_refresh();
+        return;
+    }
+    ui.scenario = (ui.scenario + 1) % MOCK_SCENARIO_COUNT;
+    ui.started_at = lv_tick_get();
+    refresh_dashboard();
+}
+
+static lv_obj_t *make_page(lv_obj_t *pager, unsigned index)
+{
+    lv_dir_t directions = LV_DIR_NONE;
+    if (index > 0) {
+        directions |= LV_DIR_LEFT;
+    }
+    if (index + 1 < PAGE_COUNT) {
+        directions |= LV_DIR_RIGHT;
+    }
+    lv_obj_t *page = lv_tileview_add_tile(pager, index, 0, directions);
+    lv_obj_set_scroll_dir(page, LV_DIR_NONE);
+    lv_obj_remove_flag(page, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t *scenario_button = lv_button_create(page);
+    lv_obj_remove_style_all(scenario_button);
+    lv_obj_set_size(scenario_button, scaled(240), scaled(44));
+    place(scenario_button, 240, 76);
+    lv_obj_add_event_cb(scenario_button, next_scenario, LV_EVENT_SHORT_CLICKED, NULL);
+    ui.scenario_labels[index] = lv_label_create(scenario_button);
+    lv_obj_set_style_text_font(ui.scenario_labels[index], &lv_font_montserrat_20, 0);
+    lv_obj_center(ui.scenario_labels[index]);
+
+    for (unsigned dot = 0; dot < PAGE_COUNT; ++dot) {
+        lv_obj_t *marker = lv_obj_create(page);
+        lv_obj_remove_style_all(marker);
+        lv_obj_remove_flag(marker, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_set_size(marker, scaled(8), scaled(8));
+        lv_obj_set_style_radius(marker, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_bg_opa(marker, LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(marker, lv_color_hex(dot == index ? foreground : grid), 0);
+        place(marker, 222 + (int32_t)dot * 18, 414);
+    }
+    return page;
+}
+
+static void create_quota(lv_obj_t *page)
+{
+    ui.arc = lv_arc_create(page);
+    lv_obj_set_size(ui.arc, scaled(450), scaled(450));
+    lv_obj_center(ui.arc);
+    lv_obj_move_background(ui.arc);
+    lv_arc_set_rotation(ui.arc, 135);
+    lv_arc_set_bg_angles(ui.arc, 0, 270);
+    lv_arc_set_range(ui.arc, 0, 100);
+    lv_obj_set_style_arc_width(ui.arc, scaled(12), LV_PART_MAIN);
+    lv_obj_set_style_arc_width(ui.arc, scaled(12), LV_PART_INDICATOR);
+    lv_obj_set_style_arc_color(ui.arc, lv_color_hex(grid), LV_PART_MAIN);
+    lv_obj_remove_style(ui.arc, NULL, LV_PART_KNOB | LV_STATE_ANY);
+    lv_obj_remove_flag(ui.arc, LV_OBJ_FLAG_CLICKABLE);
+
+    label(page, "5-HOUR QUOTA", &lv_font_montserrat_26, foreground, 240, 146);
+    ui.quota = label(page, "", &lv_font_montserrat_48, mint, 240, 208);
+    label(page, "remaining", &lv_font_montserrat_20, secondary, 240, 252);
+    ui.reset = label(page, "", &lv_font_montserrat_26, foreground, 240, 302);
+    ui.weekly = label(page, "", &lv_font_montserrat_20, secondary, 240, 353);
+}
+
+static void create_account(lv_obj_t *page)
+{
+    label(page, "PAYGO ACCOUNT", &lv_font_montserrat_26, foreground, 240, 128);
+    label(page, "Available balance", &lv_font_montserrat_20, secondary, 240, 180);
+    ui.balance = label(page, "", &lv_font_montserrat_48, mint, 240, 226);
+    label(page, ui.request_refresh ? "Billing-day charges" : "Today's charges",
+          &lv_font_montserrat_20, secondary, 240, 298);
+    ui.today = label(page, "", &lv_font_montserrat_36, foreground, 240, 339);
+}
+
+static void create_trend(lv_obj_t *page)
+{
+    label(page, "REQUESTS / 24H", &lv_font_montserrat_26, foreground, 240, 126);
+    ui.chart = lv_chart_create(page);
+    lv_obj_set_size(ui.chart, scaled(316), scaled(144));
+    place(ui.chart, 240, 226);
+    lv_obj_remove_flag(ui.chart, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_pad_all(ui.chart, scaled(6), 0);
+    lv_obj_set_style_bg_color(ui.chart, lv_color_hex(background), 0);
+    lv_obj_set_style_border_width(ui.chart, 0, 0);
+    lv_obj_set_style_line_color(ui.chart, lv_color_hex(grid), LV_PART_MAIN);
+    lv_obj_set_style_line_width(ui.chart, scaled(3), LV_PART_ITEMS);
+    lv_obj_set_style_size(ui.chart, scaled(6), scaled(6), LV_PART_INDICATOR);
+    lv_chart_set_type(ui.chart, LV_CHART_TYPE_LINE);
+    lv_chart_set_point_count(ui.chart, MOCK_REQUEST_BUCKETS);
+    lv_chart_set_div_line_count(ui.chart, 4, 0);
+    ui.series = lv_chart_add_series(ui.chart, lv_color_hex(blue), LV_CHART_AXIS_PRIMARY_Y);
+    ui.chart_missing = label(page, "No request data", &lv_font_montserrat_26, secondary, 240, 226);
+    ui.chart_range = label(page, "", &lv_font_montserrat_20, secondary, 240, 316);
+    ui.total = label(page, "", &lv_font_montserrat_20, foreground, 154, 361);
+    ui.peak = label(page, "", &lv_font_montserrat_20, foreground, 318, 361);
+}
+
+void dashboard_create_live(lv_display_t *display, void (*request_refresh)(void))
+{
+    ui.request_refresh = request_refresh;
+    ui.diameter = lv_display_get_horizontal_resolution(display);
+    lv_obj_t *screen = lv_display_get_screen_active(display);
+    lv_obj_t *pager = lv_tileview_create(screen);
+    lv_obj_set_scrollbar_mode(pager, LV_SCROLLBAR_MODE_OFF);
+    lv_obj_set_style_bg_color(pager, lv_color_hex(background), 0);
+    lv_obj_set_style_bg_opa(pager, LV_OPA_COVER, 0);
+
+    create_quota(make_page(pager, 0));
+    create_account(make_page(pager, 1));
+    create_trend(make_page(pager, 2));
+    lv_tileview_set_tile_by_index(pager, 0, 0, LV_ANIM_OFF);
+    ui.started_at = lv_tick_get();
+    refresh_dashboard();
+    lv_timer_create(refresh_countdown, 1000, NULL);
+}
+
+void dashboard_create(lv_display_t *display)
+{
+    dashboard_create_live(display, NULL);
+}
+
+void dashboard_set_live_status(dashboard_live_status_t status, const dashboard_snapshot_t *data)
+{
+    ui.live_status = status;
+    if (status == DASHBOARD_LIVE_STALE) {
+        ui.live_data_stale = true;
+    }
+    if (data) {
+        ui.live_data = *data;
+        ui.live_data_stale = false;
+        ui.started_at = lv_tick_get();
+    }
+    refresh_dashboard();
+}

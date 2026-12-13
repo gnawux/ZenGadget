@@ -1,0 +1,71 @@
+# ZenGadget firmware
+
+The offline dashboard uses one LVGL 9.5.0 UI for both round displays. It has no Wi-Fi or provider API integration and does not read credentials. No board or emulator is needed to build it.
+
+## Offline Demo
+
+- **Quota:** 5-hour remaining quota ring, natural-reset countdown, and a 7-day low-quota warning. The countdown never triggers a reset.
+- **Account:** PayGo balance and today's charges.
+- **Requests:** The last 24 hours in twelve 2-hour buckets, with a total and peak. A zero-usage window is distinct from missing data.
+
+The dashboard starts on Quota. Swipe left or right between the three pages; it does not auto-advance or wrap. Tap the `MOCK` label on any page to cycle through normal, low weekly quota, window not started, stale, and missing data. Stale values remain visible and marked, but their countdown is hidden.
+
+## Desktop Simulator
+
+Build either firmware profile once to download LVGL. Then, from the repository root with a native C compiler, CMake, SDL2, libcurl, and json-c installed:
+
+```sh
+cmake -S firmware/simulator -B firmware/build/simulator
+cmake --build firmware/build/simulator --parallel
+open -n firmware/build/simulator/zengadget_simulator.app --args lcd-2.8c
+```
+
+Use `amoled-1.75c` for the 466 × 466 layout. On systems without macOS app bundles, run the `zengadget_simulator` executable with the same argument. Drag the mouse horizontally to swipe, and click `MOCK` to change the scenario. This runs the same dashboard code natively, not the ESP32 firmware image, so it does not validate the board's display or touch drivers.
+
+### Live ZenMux data (desktop only)
+
+Run the executable directly from a shell that already exports `ZENMUX_PLATFORM_KEY`, so it inherits the variable without putting it in command arguments:
+
+```sh
+firmware/build/simulator/zengadget_simulator.app/Contents/MacOS/zengadget_simulator lcd-2.8c --live
+```
+
+Click `LIVE: TAP TO SYNC` for the first read. Click the top label again to refresh; there is no automatic polling. The simulator sends authenticated GETs only to `https://zenmux.dev`, does not follow redirects, and does not log or store the key or responses. The ESP32 builds still use mock data only.
+
+The trend uses the last 24 hourly slots ending at the newest report found across the host's current and previous date queries. Gaps remain unknown, and the sum covers only reported hours. Billing time-zone boundaries are not assumed. A null charge total displays as `--`. `PARTIAL` means one or more reads failed; `STALE` retains the previous snapshot when the refresh fails completely.
+
+## Build
+
+Use ESP-IDF **v5.5.6**. From the repository root, with that environment active:
+
+```sh
+cd firmware
+board=lcd-2.8c  # or amoled-1.75c
+idf.py -B "build/$board" \
+  -D "SDKCONFIG=$PWD/build/$board/sdkconfig" \
+  -D "ZENGADGET_BOARD=$board" reconfigure build
+```
+
+| Profile | Board | Target | Flash |
+| --- | --- | --- | --- |
+| `lcd-2.8c` | Waveshare ESP32-S3-Touch-LCD-2.8C | `esp32s3` | 16 MB |
+| `amoled-1.75c` | Waveshare ESP32-S3-Touch-AMOLED-1.75C | `esp32s3` | 32 MB |
+
+Keep a separate build directory and generated `sdkconfig` for each profile. If you previously built the log-only baseline, move its generated `sdkconfig` aside once so the build can apply the new PSRAM and LVGL defaults. Build the profiles sequentially: their dependency locks are separate, but they share the `managed_components` download directory.
+
+The application image is `build/<profile>/zengadget.bin`. To flash and monitor, use the same profile and configuration arguments with `-p PORT reconfigure flash monitor`. Start with the [hardware checklist](../hardware/supported-boards.md#on-device-acceptance-checklist). Display output, touch alignment, and sustained operation still need physical validation.
+
+The 1.75C uses the Waveshare board support component. The 2.8C uses the ST7701 initialization values and RGB timings from the Waveshare example below, with Espressif's GT911 driver and LVGL adapter.
+
+## Vendor demo baseline
+
+Keep vendor code outside the repository. To reproduce the compile check, run `idf.py -D IDF_TARGET=esp32s3 build` from each example directory with ESP-IDF v5.5.6 active.
+
+Both examples built without source changes on December 13, 2026. No images were flashed.
+
+| Board | Source revision | Example | LVGL | Build notes |
+| --- | --- | --- | --- | --- |
+| 2.8C | [Waveshare demo archive](https://files.waveshare.com/wiki/ESP32-S3-Touch-LCD-2.8C/ESP32-S3-Touch-LCD-2.8C-Demo.zip), SHA-256 `f93eff03664f7dded6f91f9c362fda0d7c870991b4fa99ccbcfdd3e57ce39cf5` | `ESP-IDF/ESP32-S3-Touch-LCD-2.8C-Test` | 8.2.0 (bundled) | Non-blocking duplicate Bluetooth Kconfig symbols and LVGL benchmark function-pointer cast warnings. |
+| 1.75C | [Waveshare repository](https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-1.75C) at `c2f5ee1bc721417e126f26630eef7ad45d19d56c` | `examples/esp-idf/02_lvgl_demo_v9` | 9.5.0 (registry) | Resolved `waveshare/esp32_s3_touch_amoled_1_75c` to 3.0.1; non-blocking CMake deprecation and LVGL conflicting IRAM section attribute warnings. |
+
+These demos are hardware references and bring-up images, not separate ZenGadget UIs.

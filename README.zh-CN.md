@@ -18,7 +18,7 @@ ZenGadget 是一个 ESP32 桌面小摆件原型，用来一眼看清 ZenMux 或�
 | --- | --- |
 | `hardware/` | ESP32 和外围硬件的选型、采购清单、接线与原型记录 |
 | `enclosure/` | 3D 打印外壳的尺寸、模型和打印文件 |
-| `firmware/` | ESP32 上的软件，包括显示、联网与数据接入 |
+| [`firmware/`](firmware/README.md) | ESP32 固件、离线仪表盘和编译说明 |
 | `docs/` | 需求、设计决策和跨模块说明 |
 
 ## 支持硬件
@@ -30,6 +30,6 @@ ZenGadget 是一个 ESP32 桌面小摆件原型，用来一眼看清 ZenMux 或�
 
 ## 接下来
 
-1. 等物流时用模拟数据开发共用的[圆屏界面](docs/round-screen-concept.html)。
-2. 到货后分别验证两块板，再量尺寸、做底座或外壳。
-3. 调研服务接口并接入实际可用的数据。
+1. 共用的圆屏界面已在两块板的配置下编译通过，[桌面模拟器](firmware/README.md#desktop-simulator)也可以预览真实 ZenMux 数据。
+2. 到货后按[上板计划](docs/development-plan.md#after-arrival)分别验证显示和触摸，再量尺寸、做底座或外壳。
+3. 离线版上板通过后，再参考 [ZenMux API 调研笔记](docs/zenmux-api-research.md)接入真机数据。

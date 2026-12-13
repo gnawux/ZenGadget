@@ -4,6 +4,7 @@
 # Firmware build output
 /build/
 /firmware/build/
+/firmware/managed_components/
 .pio/
 sdkconfig.old
 
