@@ -1,0 +1,13 @@
+# macOS metadata
+.DS_Store
+
+# Firmware build output
+/build/
+/firmware/build/
+.pio/
+sdkconfig.old
+
+# Local environment and credentials
+.env
+.env.*
+!.env.example
