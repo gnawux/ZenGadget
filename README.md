@@ -15,6 +15,8 @@ Both clips were filmed on the 1.75-inch AMOLED prototype. Select a thumbnail to 
 
 See the [round-screen design sketches](docs/round-screen-concept.md) for the original layout concepts.
 
+The 2.8-inch LCD defaults to a daylight theme with a pale blue sky, deeper blue water, and a coral-pink octopus. The 1.75-inch AMOLED keeps the dark theme. Both put the ZenMux logo to the left of the two-line quota heading, above the highest waterline. Try either look with mock data in the [desktop simulator](firmware/README.md#desktop-simulator).
+
 ## What It Might Show
 
 - Remaining quota and time until reset for the current subscription window, plus the pay-as-you-go (PayGo) balance.

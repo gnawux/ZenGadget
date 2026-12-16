@@ -15,6 +15,8 @@ ZenGadget 是一个 ESP32 桌面小摆件原型，用来一眼看清 [ZenMux](ht
 
 最初的页面布局见[圆屏设计概念](docs/round-screen-concept.md)。
 
+2.8 吋 LCD 默认使用白天主题：淡蓝天空、深蓝海水和珊瑚粉小章鱼。1.75 吋 AMOLED 保留深色主题。两款的额度页都将 ZenMux 图标放在双行标题左侧，满水时也不会盖住标题。可以在[桌面模拟器](firmware/README.md#desktop-simulator)里用模拟数据预览两种配色。
+
 ## 想显示什么
 
 - 当前订阅窗口的剩余额度和重置倒计时，以及按量付费（PayGo）余额。

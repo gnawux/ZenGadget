@@ -10,7 +10,9 @@ The offline dashboard uses one LVGL 9.5.0 UI for both round displays. It has no 
 
 The dashboard starts on Quota. Swipe left or right between the three pages; it does not auto-advance or wrap. Tap the `MOCK` label on any page to cycle through normal, low weekly quota, window not started, stale, nearly empty, and missing data. Stale values remain visible and marked, but their countdown is hidden.
 
-Account and Requests pair a two-line heading with the white ZenMux mark from [`logo_dark.png`](../resources/ZenMux%20brand/PNG/logo_dark.png), embedded as an 88 × 88 LVGL A4 image so both the device and desktop can render it without a PNG decoder.
+The 2.8C LCD defaults to the Day palette: pale blue sky, navy text, deeper ocean-blue water, and a coral-pink octopus. The 1.75C AMOLED keeps the dark palette. Both palettes apply in offline and live modes. The aquarium keeps the two-line quota title and ZenMux logo above the water even at full quota.
+
+All three pages pair a two-line heading with the ZenMux mark on its left. The mark is embedded from [`logo_dark.png`](../resources/ZenMux%20brand/PNG/logo_dark.png) as an 88 × 88 LVGL A4 image and tinted to match the heading in each palette.
 
 ## Desktop Simulator
 
@@ -32,7 +34,7 @@ Run the executable directly from a shell that already exports `ZENMUX_PLATFORM_K
 firmware/build/simulator/zengadget_simulator.app/Contents/MacOS/zengadget_simulator lcd-2.8c --live
 ```
 
-Click `LIVE: TAP TO SYNC` for the first read. Click the top label again to refresh; there is no automatic polling. The simulator sends authenticated GETs only to `https://zenmux.dev`, does not follow redirects, and does not log or store the key or responses. Default ESP32 builds still use mock data only.
+Click `ZenMux: Tap to sync` for the first read. Click the top label again to refresh; there is no automatic polling. The simulator sends authenticated GETs only to `https://zenmux.dev`, does not follow redirects, and does not log or store the key or responses. Default ESP32 builds still use mock data only.
 
 The trend uses the last 24 hourly slots ending at the newest report found across the host's current and previous date queries. Gaps remain unknown, and the sum covers only reported hours. Billing time-zone boundaries are not assumed. A null charge total displays as `--`. `PARTIAL` means one or more reads failed; `STALE` retains the previous snapshot when the refresh fails completely.
 
@@ -56,7 +58,7 @@ python provision_usb_live.py /dev/cu.usbmodem2101
 
 Enter the 2.4 GHz WPA2 hotspot name and password at the prompts. The password is hidden. The script sends the credentials and the host's current time over USB, so set the host clock correctly. Credentials are only held in board RAM, not written to flash or logged. Once provisioned, the board can run on battery without USB. Any reboot requires provisioning again.
 
-The board refreshes all three pages immediately and then once per minute. The Quota aquarium uses the real 5-hour remaining quota and stays hidden until a quota is available. Tap the status label to refresh sooner; refreshes do not overlap. Each cycle makes up to five read-only GETs to `https://zenmux.dev` with TLS certificate and hostname validation and no redirects: subscription detail, PayGo balance, cost, and two daily usage queries. Cost and usage require a personal Management API Key.
+The board refreshes all three pages immediately and then once per minute. The Quota aquarium uses the real 5-hour remaining quota and stays hidden until a quota is available. The status label shows `ZenMux: Syncing` during a refresh; tap `ZenMux: Refresh` to refresh sooner. Refreshes do not overlap. Each cycle makes up to five read-only GETs to `https://zenmux.dev` with TLS certificate and hostname validation and no redirects: subscription detail, PayGo balance, cost, and two daily usage queries. Cost and usage require a personal Management API Key.
 
 - **Account:** USD PayGo balance and metered/fallback charges for the requested billing date. A null charge total displays as `--`.
 - **Requests:** Reported calls across the 24 hourly slots ending at the newest report. Gaps remain unknown, not zero; the total covers only reported hours. The board selects the current and previous query dates from its UTC clock; ZenMux's billing time zone is not assumed.

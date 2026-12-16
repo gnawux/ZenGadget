@@ -11,6 +11,7 @@ static struct {
     lv_obj_t *mascot;
     lv_obj_t *page;
     lv_obj_t *pager;
+    const quota_aquarium_palette_t *palette;
     int32_t diameter;
     bool available;
     bool syncing;
@@ -59,7 +60,7 @@ static float cap_area(float line)
 
 static float waterline(float level)
 {
-    float top = 102;
+    float top = 132;
     float bottom = 392;
     float dry = cap_area(bottom);
     float target = dry + (cap_area(top) - dry) * level;
@@ -101,8 +102,10 @@ static void paint_water(bool surface_only)
     int32_t bottom = (int32_t)ceilf(line + amplitude + 2);
     int32_t first = surface_only ? top : 0;
     int32_t last = surface_only ? bottom : tank.diameter - 1;
-    lv_color_t sky = lv_color_hex(0x0B111B);
-    lv_color_t rim = lv_color_hex(0x79C8D4);
+    lv_color_t sky = lv_color_hex(tank.palette->sky);
+    lv_color_t rim = lv_color_hex(tank.palette->rim);
+    lv_color_t shallow = lv_color_hex(tank.palette->shallow);
+    lv_color_t deep = lv_color_hex(tank.palette->deep);
     uint16_t dry = lv_color_to_u16(sky);
 
     for (int32_t row = first; row <= last; ++row) {
@@ -111,8 +114,7 @@ static void paint_water(bool surface_only)
         float outer = sqrtf((mid + .5f) * (mid + .5f) - offset * offset);
         float inner = sqrtf(fmaxf(0, (mid - .5f) * (mid - .5f) - offset * offset));
         float depth = clamp((row + .5f - line) / (tank.diameter - line), 0, 1);
-        lv_color_t water = lv_color_mix(lv_color_hex(0x10343F), lv_color_hex(0x176575),
-                                       (uint8_t)(255 * depth));
+        lv_color_t water = lv_color_mix(deep, shallow, (uint8_t)(255 * depth));
         uint16_t wet = lv_color_to_u16(water);
         bool wave_band = row >= top && row <= bottom;
         for (int32_t column = 0; column < tank.diameter; ++column) {
@@ -188,7 +190,7 @@ static void draw_mascot(lv_event_t *event)
     float rotation = tank.facing + pi / 2;
     pose_t pose = {(area.x1 + area.x2) / 2, (area.y1 + area.y2) / 2, cosf(rotation), sinf(rotation),
                    1 - .22f * tank.mood - .07f * tank.kick, 1 - .29f * tank.mood + .07f * tank.kick};
-    lv_color_t body = lv_color_white();
+    lv_color_t body = lv_color_hex(tank.palette->body);
     for (int arm = 0; arm < 5; ++arm) {
         int side = arm - 2;
         float phase = fmodf(tank.phase + 1 - arm * .018f, 1);
@@ -203,7 +205,7 @@ static void draw_mascot(lv_event_t *event)
     }
     disc(layer, point(&pose, 0, 0), 17 * pose.width, body);
     disc(layer, point(&pose, 0, -10), 21 * pose.width, body);
-    lv_color_t eyes = lv_color_hex(tank.mood > .5f ? 0x142531 : 0x103E49);
+    lv_color_t eyes = lv_color_hex(tank.mood > .5f ? tank.palette->sad_eyes : tank.palette->eyes);
     for (int side = -1; side <= 1; side += 2) {
         if (tank.mood > .5f) {
             stroke(layer, point(&pose, side * 6, -12), point(&pose, side * 13, -9), 3, eyes);
@@ -310,8 +312,9 @@ static lv_obj_t *drawing(lv_obj_t *page, int32_t size, lv_event_cb_t render)
     return object;
 }
 
-void quota_aquarium_create(lv_obj_t *page, lv_obj_t *pager)
+void quota_aquarium_create(lv_obj_t *page, lv_obj_t *pager, const quota_aquarium_palette_t *palette)
 {
+    tank.palette = palette;
     tank.diameter = lv_display_get_horizontal_resolution(lv_obj_get_display(page));
     tank.page = page;
     tank.pager = pager;
