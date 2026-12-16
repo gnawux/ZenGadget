@@ -27,3 +27,7 @@ The three pages follow the [round-screen concept](round-screen-concept.md), with
 1. Verify colors, orientation and touch with the factory app or matching vendor demo before flashing ZenGadget. Then verify its three pages and navigation.
 2. Use the [board-specific acceptance checklist](../hardware/supported-boards.md#on-device-acceptance-checklist): desk readability and sustained USB operation on 2.8C; charging, unplugged operation and sleep/wake on 1.75C. Measure the hardware before designing stands or covers.
 3. Validate balance, usage, cost and the one-minute refresh on the [1.75C USB-provisioned dashboard](../firmware/README.md#live-zenmux-dashboard-over-a-hotspot-175c-bench-test). Keep Wi-Fi configuration and the ZenMux key in RAM, with no flash storage or irreversible eFuse changes. Real keys supplied via environment variables are transient: never display or retain them, write them to device storage, embed them in firmware, or commit them to Git. An exception applies only to a specific key explicitly designated safe for public demo use.
+
+## Deferred investigations
+
+- [ ] [Diagnose the 2.8C RGB LCD scanout jitter](lcd-2.8c-scanout-todo.md) if it returns, or before changing display timings or task affinity.
