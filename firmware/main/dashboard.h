@@ -10,6 +10,7 @@ typedef enum {
     DASHBOARD_LIVE_PARTIAL,
     DASHBOARD_LIVE_STALE,
     DASHBOARD_LIVE_ERROR,
+    DASHBOARD_LIVE_USB_SETUP,
 } dashboard_live_status_t;
 
 void dashboard_create(lv_display_t *display);

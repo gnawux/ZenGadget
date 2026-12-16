@@ -6,6 +6,8 @@
 
 enum { PAGE_COUNT = 3 };
 
+LV_IMAGE_DECLARE(zenmux_logo);
+
 static const uint32_t background = 0x0B111B;
 static const uint32_t foreground = 0xF0F5FA;
 static const uint32_t secondary = 0xA8B9CC;
@@ -56,6 +58,31 @@ static lv_obj_t *label(lv_obj_t *parent, const char *text, const lv_font_t *font
     lv_obj_set_style_text_color(obj, lv_color_hex(color), 0);
     place(obj, center_x, center_y);
     return obj;
+}
+
+static void page_heading(lv_obj_t *page, const char *title, int32_t center_y)
+{
+    lv_obj_t *heading = lv_obj_create(page);
+    lv_obj_remove_style_all(heading);
+    lv_obj_remove_flag(heading, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(heading, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(heading, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(heading, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(heading, scaled(8), 0);
+    place(heading, 240, center_y);
+
+    lv_obj_t *logo = lv_image_create(heading);
+    lv_image_set_src(logo, &zenmux_logo);
+    lv_obj_set_size(logo, scaled(64), scaled(64));
+    lv_image_set_inner_align(logo, LV_IMAGE_ALIGN_CONTAIN);
+    lv_obj_set_style_image_recolor(logo, lv_color_white(), 0);
+    lv_obj_set_style_image_recolor_opa(logo, LV_OPA_COVER, 0);
+
+    lv_obj_t *text = lv_label_create(heading);
+    lv_label_set_text(text, title);
+    lv_obj_set_style_text_font(text, &lv_font_montserrat_26, 0);
+    lv_obj_set_style_text_color(text, lv_color_hex(foreground), 0);
+    lv_obj_set_style_text_align(text, LV_TEXT_ALIGN_LEFT, 0);
 }
 
 static const dashboard_snapshot_t *current_data(void)
@@ -113,6 +140,7 @@ static void refresh_dashboard(void)
                 [DASHBOARD_LIVE_PARTIAL] = "PARTIAL: RETRY",
                 [DASHBOARD_LIVE_STALE] = "STALE: RETRY",
                 [DASHBOARD_LIVE_ERROR] = "OFFLINE: RETRY",
+                [DASHBOARD_LIVE_USB_SETUP] = "USB SETUP",
             };
             lv_label_set_text(ui.scenario_labels[page], labels[ui.live_status]);
             if (ui.live_status == DASHBOARD_LIVE_PARTIAL || ui.live_status == DASHBOARD_LIVE_ERROR) {
@@ -246,7 +274,7 @@ static void create_quota(lv_obj_t *page)
     lv_obj_remove_style(ui.arc, NULL, LV_PART_KNOB | LV_STATE_ANY);
     lv_obj_remove_flag(ui.arc, LV_OBJ_FLAG_CLICKABLE);
 
-    label(page, "5-HOUR QUOTA", &lv_font_montserrat_26, foreground, 240, 146);
+    page_heading(page, "5-HOUR\nQUOTA", 136);
     ui.quota = label(page, "", &lv_font_montserrat_48, mint, 240, 208);
     label(page, "remaining", &lv_font_montserrat_20, secondary, 240, 252);
     ui.reset = label(page, "", &lv_font_montserrat_26, foreground, 240, 302);
@@ -255,8 +283,8 @@ static void create_quota(lv_obj_t *page)
 
 static void create_account(lv_obj_t *page)
 {
-    label(page, "PAYGO ACCOUNT", &lv_font_montserrat_26, foreground, 240, 128);
-    label(page, "Available balance", &lv_font_montserrat_20, secondary, 240, 180);
+    page_heading(page, "PAYGO\nACCOUNT", 130);
+    label(page, "Available balance", &lv_font_montserrat_20, secondary, 240, 181);
     ui.balance = label(page, "", &lv_font_montserrat_48, mint, 240, 226);
     label(page, ui.request_refresh ? "Billing-day charges" : "Today's charges",
           &lv_font_montserrat_20, secondary, 240, 298);
@@ -265,7 +293,7 @@ static void create_account(lv_obj_t *page)
 
 static void create_trend(lv_obj_t *page)
 {
-    label(page, "REQUESTS / 24H", &lv_font_montserrat_26, foreground, 240, 126);
+    page_heading(page, "REQUESTS\nLAST 24H", 120);
     ui.chart = lv_chart_create(page);
     lv_obj_set_size(ui.chart, scaled(316), scaled(144));
     place(ui.chart, 240, 226);

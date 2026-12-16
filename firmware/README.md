@@ -10,6 +10,8 @@ The offline dashboard uses one LVGL 9.5.0 UI for both round displays. It has no 
 
 The dashboard starts on Quota. Swipe left or right between the three pages; it does not auto-advance or wrap. Tap the `MOCK` label on any page to cycle through normal, low weekly quota, window not started, stale, and missing data. Stale values remain visible and marked, but their countdown is hidden.
 
+Each page pairs a two-line heading with the white ZenMux mark from [`logo_dark.png`](../resources/ZenMux%20brand/PNG/logo_dark.png), embedded as an 88 × 88 LVGL A4 image so both the device and desktop can render it without a PNG decoder.
+
 ## Desktop Simulator
 
 Build either firmware profile once to download LVGL. Then, from the repository root with a native C compiler, CMake, SDL2, libcurl, and json-c installed:
@@ -30,9 +32,28 @@ Run the executable directly from a shell that already exports `ZENMUX_PLATFORM_K
 firmware/build/simulator/zengadget_simulator.app/Contents/MacOS/zengadget_simulator lcd-2.8c --live
 ```
 
-Click `LIVE: TAP TO SYNC` for the first read. Click the top label again to refresh; there is no automatic polling. The simulator sends authenticated GETs only to `https://zenmux.dev`, does not follow redirects, and does not log or store the key or responses. The ESP32 builds still use mock data only.
+Click `LIVE: TAP TO SYNC` for the first read. Click the top label again to refresh; there is no automatic polling. The simulator sends authenticated GETs only to `https://zenmux.dev`, does not follow redirects, and does not log or store the key or responses. Default ESP32 builds still use mock data only.
 
 The trend uses the last 24 hourly slots ending at the newest report found across the host's current and previous date queries. Gaps remain unknown, and the sum covers only reported hours. Billing time-zone boundaries are not assumed. A null charge total displays as `--`. `PARTIAL` means one or more reads failed; `STALE` retains the previous snapshot when the refresh fails completely.
+
+### Live ZenMux quota over a hotspot (1.75C bench test)
+
+From the repository root, build the opt-in profile with ESP-IDF v5.5.6 active:
+
+```sh
+cd firmware
+idf.py -B build/amoled-1.75c-live \
+  -D "SDKCONFIG=$PWD/build/amoled-1.75c-live/sdkconfig" \
+  -D ZENGADGET_BOARD=amoled-1.75c -D ZENGADGET_USB_LIVE=ON build
+```
+
+For the first flash (and when later restoring the offline profile), use a full `flash`, not `app-flash`: the two profiles have different partition tables. Close any serial monitor, connect the board directly over USB, and wait for `USB SETUP`. In an interactive terminal that already exports `ZENMUX_PLATFORM_KEY`, run from `firmware/` (use your actual USB port):
+
+```sh
+python provision_usb_live.py /dev/cu.usbmodem2101
+```
+
+Enter the 2.4 GHz WPA2 hotspot name and password at the prompts. The password is hidden. The script sends the credentials and the host's current time over the USB cable, so set the host clock correctly. Credentials are not stored in flash or printed. The test sends only `GET /api/v1/management/subscription/detail` to `https://zenmux.dev` with certificate and hostname validation and redirects disabled. Only the Quota page gets live data; Account and Requests show unavailable data. Tap the status label to refresh. Once provisioned, USB can be unplugged while the board runs on battery. Any board reboot requires provisioning again.
 
 ## Build
 

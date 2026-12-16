@@ -16,7 +16,7 @@ set(CONFIG_LV_USE_THORVG_INTERNAL OFF CACHE BOOL "Build ThorVG")
 add_subdirectory("${LVGL_DIR}" lvgl)
 target_link_libraries(lvgl PUBLIC SDL2::SDL2)
 
-add_executable(zengadget_simulator MACOSX_BUNDLE main.c zenmux_live.c ../main/dashboard.c ../main/mock_data.c)
+add_executable(zengadget_simulator MACOSX_BUNDLE main.c zenmux_live.c ../main/dashboard.c ../main/mock_data.c ../main/zenmux_logo.c)
 set_target_properties(zengadget_simulator PROPERTIES
     MACOSX_BUNDLE_BUNDLE_NAME "ZenGadget Simulator"
     MACOSX_BUNDLE_GUI_IDENTIFIER "dev.zengadget.simulator")
