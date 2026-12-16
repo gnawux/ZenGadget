@@ -2,7 +2,7 @@
 
 English · [简体中文](README.zh-CN.md)
 
-ZenGadget is an ESP32 desk gadget prototype for checking [ZenMux](https://zenmux.ai) or other AI service usage at a glance. It has a three-page offline demo and an opt-in live dashboard for the 1.75-inch board.
+ZenGadget is an ESP32 desk gadget prototype for checking [ZenMux](https://zenmux.ai) or other AI service usage at a glance. Both boards support a three-page offline demo and an opt-in live dashboard.
 
 ## Demos
 
@@ -37,9 +37,9 @@ These are candidate features. The first release scope and data availability are 
 - **Waveshare ESP32-S3-Touch-LCD-2.8C (SKU 29086):** 480 × 480 round LCD for desk use.
 - **Waveshare ESP32-S3-Touch-AMOLED-1.75C (SKU 33691):** 466 × 466 round AMOLED with an included battery for portable use.
 
-Firmware builds for both boards. The 1.75C has been tested on-device, including a live quota fetch over a phone hotspot. The 2.8C still needs on-device verification. See [board specs and acceptance tests](hardware/supported-boards.md) and the [prototype parts list](hardware/prototype-bom.md).
+The live dashboard has been tested on both boards. The 1.75C fetched quota over a phone hotspot, and the 2.8C completed a live sync without visible screen jitter after the display updates. See [board specs and acceptance tests](hardware/supported-boards.md) and the [prototype parts list](hardware/prototype-bom.md).
 
 ## Next Steps
 
-1. Continue testing the [1.75C live dashboard](firmware/README.md#live-zenmux-aquarium-over-wi-fi-175c-bench-test) for billing-day charges and sustained minute-by-minute refresh. The [desktop simulator](firmware/README.md#desktop-simulator) supports manual refresh.
-2. Verify the 2.8C display and touch, and check 1.75C charging, runtime, and sleep/wake. Measure both boards before designing a stand or enclosure.
+1. Continue testing the [live dashboard](firmware/README.md#live-zenmux-aquarium-over-wi-fi) for billing-day charges and sustained minute-by-minute refresh. The [desktop simulator](firmware/README.md#desktop-simulator) supports manual refresh.
+2. Check the 2.8C during extended desktop use, and check 1.75C charging, runtime, and sleep/wake. Measure both boards before designing a stand or enclosure.

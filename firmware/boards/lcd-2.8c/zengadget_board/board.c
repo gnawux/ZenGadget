@@ -93,7 +93,7 @@ static esp_lcd_panel_handle_t init_rgb_panel(void)
         .hsync_gpio_num = 38, .de_gpio_num = 40,
         .data_gpio_nums = {5, 45, 48, 47, 21, 14, 13, 12, 11, 10, 9, 46, 3, 8, 18, 17},
         .timings = {
-            .pclk_hz = 18000000, .h_res = PANEL_SIZE, .v_res = PANEL_SIZE,
+            .pclk_hz = 12000000, .h_res = PANEL_SIZE, .v_res = PANEL_SIZE,
             .hsync_back_porch = 10, .hsync_front_porch = 50, .hsync_pulse_width = 8,
             .vsync_back_porch = 18, .vsync_front_porch = 8, .vsync_pulse_width = 2,
         },

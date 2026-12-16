@@ -124,13 +124,10 @@ static void set_money(lv_obj_t *obj, bool available, uint32_t cents)
     }
 }
 
-static void refresh_dashboard(void)
+static void refresh_status_labels(void)
 {
-    const dashboard_snapshot_t *snapshot = current_data();
     bool stale = data_is_stale();
     bool live = ui.request_refresh != NULL;
-    uint32_t quota_color = stale ? secondary :
-                           (snapshot->has_five_hour && snapshot->five_hour_percent < 10 ? amber : mint);
     for (unsigned page = 0; page < PAGE_COUNT; ++page) {
         uint32_t color = stale ? amber : secondary;
         if (live) {
@@ -152,7 +149,16 @@ static void refresh_dashboard(void)
         }
         lv_obj_set_style_text_color(ui.scenario_labels[page], lv_color_hex(color), 0);
     }
+}
 
+static void refresh_dashboard(void)
+{
+    const dashboard_snapshot_t *snapshot = current_data();
+    bool stale = data_is_stale();
+    bool live = ui.request_refresh != NULL;
+    uint32_t quota_color = stale ? secondary :
+                           (snapshot->has_five_hour && snapshot->five_hour_percent < 10 ? amber : mint);
+    refresh_status_labels();
     quota_aquarium_set(snapshot->has_five_hour, snapshot->five_hour_percent);
     lv_obj_set_style_text_color(ui.quota, lv_color_hex(quota_color), 0);
     bool low_week = snapshot->has_seven_day && !stale && snapshot->seven_day_percent <= 10;
@@ -329,6 +335,11 @@ void dashboard_create(lv_display_t *display)
 void dashboard_set_live_status(dashboard_live_status_t status, const dashboard_snapshot_t *data)
 {
     ui.live_status = status;
+    quota_aquarium_set_syncing(status == DASHBOARD_LIVE_REFRESHING);
+    if (status == DASHBOARD_LIVE_REFRESHING && !data) {
+        refresh_status_labels();
+        return;
+    }
     if (status == DASHBOARD_LIVE_STALE) {
         ui.live_data_stale = true;
     }

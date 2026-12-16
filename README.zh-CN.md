@@ -2,7 +2,7 @@
 
 简体中文 · [English](README.md)
 
-ZenGadget 是一个 ESP32 桌面小摆件原型，用来一眼看清 [ZenMux](https://zenmux.ai) 或其他 AI 服务的用量。当前有三页离线演示，1.75 吋板另有可选的联网仪表盘。
+ZenGadget 是一个 ESP32 桌面小摆件原型，用来一眼看清 [ZenMux](https://zenmux.ai) 或其他 AI 服务的用量。两款板都支持三页离线演示和可选的联网仪表盘。
 
 ## 实机演示
 
@@ -37,9 +37,9 @@ ZenGadget 是一个 ESP32 桌面小摆件原型，用来一眼看清 [ZenMux](ht
 - **微雪 ESP32-S3-Touch-LCD-2.8C（SKU 29086）**：480 × 480 圆形触摸 LCD，桌面常驻。
 - **微雪 ESP32-S3-Touch-AMOLED-1.75C（SKU 33691）**：466 × 466 圆形触摸 AMOLED，含电池，便携使用。
 
-两款固件均已编译通过。1.75C 已上板验证，并通过手机热点读到真实额度；2.8C 还待上板验证。参见[板卡规格与验收清单](hardware/supported-boards.md)和[首版采购清单](hardware/prototype-bom.md)（英文）。
+两款板都已上板测试联网仪表盘。1.75C 通过手机热点读到了真实额度；2.8C 在显示优化后完成了一轮同步，未见画面抖动。参见[板卡规格与验收清单](hardware/supported-boards.md)和[首版采购清单](hardware/prototype-bom.md)（英文）。
 
 ## 接下来
 
-1. 继续验证 [1.75C 联网仪表盘](firmware/README.md#live-zenmux-aquarium-over-wi-fi-175c-bench-test)的账单日费用和持续每分钟刷新；[桌面模拟器](firmware/README.md#desktop-simulator)支持手动刷新。
-2. 验证 2.8C 的显示和触控，再测 1.75C 的充电、续航和休眠唤醒。量好两块板的尺寸后再做底座或外壳。
+1. 继续验证[联网仪表盘](firmware/README.md#live-zenmux-aquarium-over-wi-fi)的账单日费用和持续每分钟刷新；[桌面模拟器](firmware/README.md#desktop-simulator)支持手动刷新。
+2. 测试 2.8C 长时间桌面运行，以及 1.75C 的充电、续航和休眠唤醒。量好两块板的尺寸后再做底座或外壳。
