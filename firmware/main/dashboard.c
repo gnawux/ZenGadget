@@ -156,9 +156,11 @@ static void refresh_status_labels(void)
                 [DASHBOARD_LIVE_STALE] = "STALE: RETRY",
                 [DASHBOARD_LIVE_ERROR] = "OFFLINE: RETRY",
                 [DASHBOARD_LIVE_USB_SETUP] = "USB SETUP",
+                [DASHBOARD_LIVE_SETUP_FAILED] = "SETUP FAILED",
             };
             lv_label_set_text(ui.scenario_labels[page], labels[ui.live_status]);
-            if (ui.live_status == DASHBOARD_LIVE_PARTIAL || ui.live_status == DASHBOARD_LIVE_ERROR) {
+            if (ui.live_status == DASHBOARD_LIVE_PARTIAL || ui.live_status == DASHBOARD_LIVE_ERROR ||
+                ui.live_status == DASHBOARD_LIVE_SETUP_FAILED) {
                 color = palette->warning;
             }
         } else {

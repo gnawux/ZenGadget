@@ -63,6 +63,7 @@ The board refreshes all three pages immediately and then once per minute. The Qu
 - **Account:** USD PayGo balance and metered/fallback charges for the requested billing date. A null charge total displays as `--`.
 - **Requests:** Reported calls across the 24 hourly slots ending at the newest report. Gaps remain unknown, not zero; the total covers only reported hours. The board selects the current and previous query dates from its UTC clock; ZenMux's billing time zone is not assumed.
 - **Errors:** `PARTIAL` shows whichever data arrived. `STALE` keeps the previous snapshot when a refresh returns no usable data.
+- **Setup and reset diagnostics:** `SETUP FAILED` means USB or Wi-Fi initialization failed. Check the serial log, then restart and provision again. This is separate from ordinary disconnects, which the firmware retries. The startup log reports `Reset reason: <name> (<code>)`; capture it with host timestamps if investigating an unexpected reset. These diagnostics do not include credentials.
 
 ## Build
 

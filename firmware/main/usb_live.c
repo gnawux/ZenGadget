@@ -11,12 +11,14 @@
 
 #include "dashboard.h"
 #include "driver/usb_serial_jtag.h"
+#include "esp_check.h"
 #include "esp_crt_bundle.h"
 #include "esp_event.h"
 #include "esp_http_client.h"
 #include "esp_log.h"
 #include "esp_netif.h"
 #include "esp_wifi.h"
+#include "esp_wifi_default.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
 #include "freertos/queue.h"
@@ -46,6 +48,7 @@ typedef struct {
 } zenmux_session_t;
 
 static const char api_base[] = "https://zenmux.dev/api/v1/management/";
+static const char *const tag = "zenmux_live";
 
 typedef struct {
     dashboard_live_status_t status;
@@ -80,7 +83,8 @@ static void update_dashboard(lv_timer_t *timer)
     (void)timer;
     update_t update;
     if (xQueueReceive(updates, &update, 0) == pdTRUE) {
-        ui_can_refresh = update.status != DASHBOARD_LIVE_REFRESHING;
+        ui_can_refresh = update.status != DASHBOARD_LIVE_REFRESHING &&
+                         update.status != DASHBOARD_LIVE_SETUP_FAILED;
         dashboard_set_live_status(update.status, update.has_snapshot ? &update.snapshot : NULL);
     }
 }
@@ -182,21 +186,32 @@ static void on_link(void *context, esp_event_base_t base, int32_t event, void *d
     }
 }
 
-static bool start_wifi(wifi_config_t *config)
+static esp_err_t start_wifi(wifi_config_t *config)
 {
     wifi_init_config_t init = WIFI_INIT_CONFIG_DEFAULT();
     init.nvs_enable = 0;
     config->sta.scan_method = WIFI_ALL_CHANNEL_SCAN;
     config->sta.threshold.rssi = -127;
     config->sta.threshold.authmode = WIFI_AUTH_WPA2_PSK;
-    return esp_netif_init() == ESP_OK && esp_event_loop_create_default() == ESP_OK &&
-           (link_events = xEventGroupCreate()) && esp_netif_create_default_wifi_sta() &&
-           esp_wifi_init(&init) == ESP_OK && esp_wifi_set_storage(WIFI_STORAGE_RAM) == ESP_OK &&
-           esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, on_link, NULL) == ESP_OK &&
-           esp_event_handler_register(WIFI_EVENT, WIFI_EVENT_STA_CONNECTED, on_link, NULL) == ESP_OK &&
-           esp_event_handler_register(WIFI_EVENT, WIFI_EVENT_STA_DISCONNECTED, on_link, NULL) == ESP_OK &&
-           esp_wifi_set_mode(WIFI_MODE_STA) == ESP_OK && esp_wifi_set_config(WIFI_IF_STA, config) == ESP_OK &&
-           esp_wifi_start() == ESP_OK;
+    ESP_RETURN_ON_ERROR(esp_netif_init(), tag, "Initialize network interfaces");
+    ESP_RETURN_ON_ERROR(esp_event_loop_create_default(), tag, "Create event loop");
+    link_events = xEventGroupCreate();
+    ESP_RETURN_ON_FALSE(link_events, ESP_ERR_NO_MEM, tag, "Create link event group");
+
+    const esp_netif_config_t netif_config = ESP_NETIF_DEFAULT_WIFI_STA();
+    esp_netif_t *netif = esp_netif_new(&netif_config);
+    ESP_RETURN_ON_FALSE(netif, ESP_FAIL, tag, "Create station interface");
+    ESP_RETURN_ON_ERROR(esp_netif_attach_wifi_station(netif), tag, "Attach station interface");
+    ESP_RETURN_ON_ERROR(esp_wifi_set_default_wifi_sta_handlers(), tag, "Register default station handlers");
+
+    ESP_RETURN_ON_ERROR(esp_wifi_init(&init), tag, "Initialize Wi-Fi");
+    ESP_RETURN_ON_ERROR(esp_wifi_set_storage(WIFI_STORAGE_RAM), tag, "Select RAM-only Wi-Fi storage");
+    ESP_RETURN_ON_ERROR(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, on_link, NULL), tag, "Register IP handler");
+    ESP_RETURN_ON_ERROR(esp_event_handler_register(WIFI_EVENT, WIFI_EVENT_STA_CONNECTED, on_link, NULL), tag, "Register association handler");
+    ESP_RETURN_ON_ERROR(esp_event_handler_register(WIFI_EVENT, WIFI_EVENT_STA_DISCONNECTED, on_link, NULL), tag, "Register disconnect handler");
+    ESP_RETURN_ON_ERROR(esp_wifi_set_mode(WIFI_MODE_STA), tag, "Select station mode");
+    ESP_RETURN_ON_ERROR(esp_wifi_set_config(WIFI_IF_STA, config), tag, "Configure station");
+    return esp_wifi_start();
 }
 
 static bool connect_wifi(void)
@@ -353,19 +368,27 @@ static void live_worker(void *context)
     char key[KEY_SIZE + 1] = {0};
     usb_serial_jtag_driver_config_t usb = USB_SERIAL_JTAG_DRIVER_CONFIG_DEFAULT();
     usb.rx_buffer_size = 1024;
-    ESP_ERROR_CHECK(usb_serial_jtag_driver_install(&usb));
+    esp_err_t result = usb_serial_jtag_driver_install(&usb);
+    if (result != ESP_OK) {
+        ESP_LOGE(tag, "USB setup initialization failed: %s", esp_err_to_name(result));
+        publish(DASHBOARD_LIVE_SETUP_FAILED, NULL);
+        vTaskDelete(NULL);
+        return;
+    }
     esp_log_level_set("HTTP_CLIENT", ESP_LOG_NONE);
     setenv("TZ", "UTC0", 1);
     tzset();
     wait_for_setup(&config, key);
     serial_status("\nZG1 CONNECTING\n");
-    bool started = start_wifi(&config);
+    result = start_wifi(&config);
     mbedtls_platform_zeroize(&config, sizeof(config));
-    if (!started) {
+    if (result != ESP_OK) {
         mbedtls_platform_zeroize(key, sizeof(key));
+        ESP_LOGE(tag, "Wi-Fi initialization failed: %s", esp_err_to_name(result));
         serial_status("\nZG1 WIFI_INIT\n");
-        publish(DASHBOARD_LIVE_ERROR, NULL);
-        vTaskSuspend(NULL);
+        publish(DASHBOARD_LIVE_SETUP_FAILED, NULL);
+        vTaskDelete(NULL);
+        return;
     }
     bool has_data = false;
     for (;;) {

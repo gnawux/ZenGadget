@@ -2,7 +2,7 @@ set(sources main.c dashboard.c mock_data.c quota_aquarium.c zenmux_logo.c)
 if(ZENGADGET_USB_LIVE)
     list(APPEND sources usb_live.c zenmux_snapshot.c)
 endif()
-idf_component_register(SRCS ${sources} PRIV_REQUIRES log zengadget_board
+idf_component_register(SRCS ${sources} PRIV_REQUIRES log esp_system zengadget_board
     esp_driver_usb_serial_jtag esp_event esp_http_client esp_netif esp_wifi json mbedtls)
 target_compile_definitions(${COMPONENT_LIB} PRIVATE ZENGADGET_BOARD="${ZENGADGET_BOARD}")
 if(ZENGADGET_USB_LIVE)
