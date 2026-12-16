@@ -36,7 +36,7 @@ Click `LIVE: TAP TO SYNC` for the first read. Click the top label again to refre
 
 The trend uses the last 24 hourly slots ending at the newest report found across the host's current and previous date queries. Gaps remain unknown, and the sum covers only reported hours. Billing time-zone boundaries are not assumed. A null charge total displays as `--`. `PARTIAL` means one or more reads failed; `STALE` retains the previous snapshot when the refresh fails completely.
 
-### Live ZenMux quota over a hotspot (1.75C bench test)
+### Live ZenMux dashboard over a hotspot (1.75C bench test)
 
 From the repository root, build the opt-in profile with ESP-IDF v5.5.6 active:
 
@@ -53,7 +53,13 @@ For the first flash (and when later restoring the offline profile), use a full `
 python provision_usb_live.py /dev/cu.usbmodem2101
 ```
 
-Enter the 2.4 GHz WPA2 hotspot name and password at the prompts. The password is hidden. The script sends the credentials and the host's current time over the USB cable, so set the host clock correctly. Credentials are not stored in flash or printed. The test sends only `GET /api/v1/management/subscription/detail` to `https://zenmux.dev` with certificate and hostname validation and redirects disabled. Only the Quota page gets live data; Account and Requests show unavailable data. Tap the status label to refresh. Once provisioned, USB can be unplugged while the board runs on battery. Any board reboot requires provisioning again.
+Enter the 2.4 GHz WPA2 hotspot name and password at the prompts. The password is hidden. The script sends the credentials and the host's current time over USB, so set the host clock correctly. Credentials are only held in board RAM, not written to flash or logged. Once provisioned, the board can run on battery without USB. Any reboot requires provisioning again.
+
+The board refreshes all three pages immediately and then once per minute. Tap the status label to refresh sooner; refreshes do not overlap. Each cycle makes up to five read-only GETs to `https://zenmux.dev` with TLS certificate and hostname validation and no redirects: subscription detail, PayGo balance, cost, and two daily usage queries. Cost and usage require a personal Management API Key.
+
+- **Account:** USD PayGo balance and metered/fallback charges for the requested billing date. A null charge total displays as `--`.
+- **Requests:** Reported calls across the 24 hourly slots ending at the newest report. Gaps remain unknown, not zero; the total covers only reported hours. The board selects the current and previous query dates from its UTC clock; ZenMux's billing time zone is not assumed.
+- **Errors:** `PARTIAL` shows whichever data arrived. `STALE` keeps the previous snapshot when a refresh returns no usable data.
 
 ## Build
 

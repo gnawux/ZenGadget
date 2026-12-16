@@ -2,8 +2,6 @@
 
 #include "usb_live.h"
 
-#include <ctype.h>
-#include <math.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -11,7 +9,6 @@
 #include <sys/time.h>
 #include <time.h>
 
-#include "cJSON.h"
 #include "dashboard.h"
 #include "driver/usb_serial_jtag.h"
 #include "esp_crt_bundle.h"
@@ -25,13 +22,14 @@
 #include "freertos/queue.h"
 #include "freertos/task.h"
 #include "mbedtls/platform_util.h"
+#include "zenmux_snapshot.h"
 
 #if !CONFIG_MBEDTLS_HAVE_TIME_DATE || CONFIG_ESP_WIFI_NVS_ENABLED || !CONFIG_ESP_COREDUMP_ENABLE_TO_NONE || CONFIG_LOG_MAXIMUM_LEVEL > 3
 #error "USB live requires TLS date validation, Wi-Fi NVS and core dumps disabled, and no debug logging"
 #endif
 
 enum {
-    KEY_SIZE = 256, SERIAL_LINE_SIZE = 768, RESPONSE_SIZE = 32 * 1024,
+    KEY_SIZE = 256, SERIAL_LINE_SIZE = 768, RESPONSE_SIZE = 256 * 1024, REFRESH_MS = 60000,
     LINK_UP = 1, LINK_FAILED = 2, LINK_ASSOCIATED = 4,
 };
 
@@ -40,6 +38,14 @@ typedef struct {
     size_t length;
     bool overflow;
 } response_t;
+
+typedef struct {
+    esp_http_client_handle_t client;
+    response_t *response;
+    bool blocked;
+} zenmux_session_t;
+
+static const char api_base[] = "https://zenmux.dev/api/v1/management/";
 
 typedef struct {
     dashboard_live_status_t status;
@@ -223,65 +229,6 @@ static bool connect_wifi(void)
     return false;
 }
 
-static bool number(const cJSON *value, double *result)
-{
-    if (cJSON_IsNumber(value)) {
-        *result = value->valuedouble;
-    } else if (cJSON_IsString(value)) {
-        char *end;
-        *result = strtod(value->valuestring, &end);
-        if (end == value->valuestring || *end) return false;
-    } else {
-        return false;
-    }
-    return isfinite(*result);
-}
-
-static bool quota(const cJSON *window, unsigned *percent)
-{
-    double remaining, cap;
-    if (!number(cJSON_GetObjectItemCaseSensitive(window, "remaining_flows"), &remaining) ||
-        !number(cJSON_GetObjectItemCaseSensitive(window, "max_flows"), &cap) || cap <= 0) return false;
-    *percent = remaining <= 0 ? 0 : remaining >= cap ? 100 : (unsigned)(100 * (remaining / cap));
-    return true;
-}
-
-static void read_reset(const cJSON *window, dashboard_snapshot_t *snapshot)
-{
-    const cJSON *reset = cJSON_GetObjectItemCaseSensitive(window, "resets_at");
-    if (cJSON_IsNull(reset)) {
-        snapshot->window = WINDOW_NOT_STARTED;
-    } else if (cJSON_IsString(reset)) {
-        struct tm utc = {0};
-        const char *tail = strptime(reset->valuestring, "%Y-%m-%dT%H:%M:%S", &utc);
-        if (tail && *tail == '.' && isdigit((unsigned char)tail[1])) {
-            do { ++tail; } while (isdigit((unsigned char)*tail));
-        }
-        if (!tail || strcmp(tail, "Z")) return;
-        double seconds = difftime(mktime(&utc), time(NULL));
-        if (seconds <= 5 * 3600 + 60) {
-            snapshot->window = WINDOW_ACTIVE;
-            snapshot->reset_seconds = seconds > 0 ? (unsigned)seconds : 0;
-        }
-    }
-}
-
-static bool parse_quota(const response_t *response, dashboard_snapshot_t *snapshot)
-{
-    cJSON *root = cJSON_ParseWithLengthOpts(response->bytes, response->length + 1, NULL, true);
-    const cJSON *data = cJSON_GetObjectItemCaseSensitive(root, "data");
-    const cJSON *success = cJSON_GetObjectItemCaseSensitive(root, "success");
-    if (cJSON_IsObject(data) && !cJSON_IsFalse(success)) {
-        const cJSON *five_hour = cJSON_GetObjectItemCaseSensitive(data, "quota_5_hour");
-        snapshot->has_five_hour = quota(five_hour, &snapshot->five_hour_percent);
-        snapshot->has_seven_day = quota(cJSON_GetObjectItemCaseSensitive(data, "quota_7_day"),
-                                        &snapshot->seven_day_percent);
-        read_reset(five_hour, snapshot);
-    }
-    cJSON_Delete(root);
-    return snapshot->has_five_hour || snapshot->has_seven_day;
-}
-
 static esp_err_t on_http(esp_http_client_event_t *event)
 {
     if (event->event_id == HTTP_EVENT_ON_DATA) {
@@ -296,42 +243,107 @@ static esp_err_t on_http(esp_http_client_event_t *event)
     return ESP_OK;
 }
 
-static bool fetch_quota(const char *key, dashboard_snapshot_t *snapshot)
+static cJSON *get_data(zenmux_session_t *session, const char *endpoint)
 {
-    response_t *response = calloc(1, sizeof(*response));
-    if (!response) return false;
+    if (session->blocked) return NULL;
+    char url[192];
+    int length = snprintf(url, sizeof(url), "%s%s", api_base, endpoint);
+    if (length < 0 || (size_t)length >= sizeof(url) || esp_http_client_set_url(session->client, url) != ESP_OK) return NULL;
+
+    response_t *response = session->response;
+    response->length = 0;
+    response->overflow = false;
+    esp_err_t result = esp_http_client_perform(session->client);
+    int status = esp_http_client_get_status_code(session->client);
+    if (status >= 300 && status <= 599) {
+        char diagnostic[32];
+        snprintf(diagnostic, sizeof(diagnostic), "\nZG1 HTTP %d\n", status);
+        serial_status(diagnostic);
+        session->blocked = status == 401 || status == 429;
+        return NULL;
+    }
+    if (result != ESP_OK || status != 200 || response->overflow) {
+        serial_status(response->overflow ? "\nZG1 RESPONSE_LIMIT\n" : "\nZG1 TLS_OR_HTTP\n");
+        return NULL;
+    }
+
+    response->bytes[response->length] = '\0';
+    cJSON *root = cJSON_ParseWithLengthOpts(response->bytes, response->length + 1, NULL, true);
+    cJSON *data = cJSON_GetObjectItemCaseSensitive(root, "data");
+    if (cJSON_IsObject(data) && !cJSON_IsFalse(cJSON_GetObjectItemCaseSensitive(root, "success"))) {
+        data = cJSON_DetachItemViaPointer(root, data);
+    } else {
+        data = NULL;
+    }
+    cJSON_Delete(root);
+    return data;
+}
+
+static dashboard_live_status_t fetch_snapshot(const char *key, dashboard_snapshot_t *snapshot)
+{
+    response_t *response = malloc(sizeof(*response));
+    if (!response) return DASHBOARD_LIVE_ERROR;
     const esp_http_client_config_t config = {
-        .url = "https://zenmux.dev/api/v1/management/subscription/detail",
+        .url = api_base,
         .method = HTTP_METHOD_GET,
         .crt_bundle_attach = esp_crt_bundle_attach,
         .disable_auto_redirect = true,
+        .max_authorization_retries = -1,
         .timeout_ms = 8000,
         .event_handler = on_http,
         .user_data = response,
     };
-    esp_http_client_handle_t client = esp_http_client_init(&config);
-    bool ok = false;
-    if (client) {
+    zenmux_session_t session = {.client = esp_http_client_init(&config), .response = response};
+    unsigned success = 0;
+    if (session.client) {
         char authorization[sizeof("Bearer ") + KEY_SIZE];
         snprintf(authorization, sizeof(authorization), "Bearer %s", key);
-        esp_err_t result = esp_http_client_set_header(client, "Authorization", authorization);
+        esp_err_t result = esp_http_client_set_header(session.client, "Authorization", authorization);
         mbedtls_platform_zeroize(authorization, sizeof(authorization));
-        if (result == ESP_OK) result = esp_http_client_perform(client);
-        int status = esp_http_client_get_status_code(client);
-        if (status >= 300 && status <= 599) {
-            char diagnostic[32];
-            snprintf(diagnostic, sizeof(diagnostic), "\nZG1 HTTP %d\n", status);
-            serial_status(diagnostic);
-        } else if (result == ESP_OK && status == 200 && !response->overflow) {
-            ok = parse_quota(response, snapshot);
-            if (!ok) serial_status("\nZG1 NO_QUOTA\n");
-        } else {
-            serial_status("\nZG1 TLS_OR_HTTP\n");
+        if (result == ESP_OK) {
+            cJSON *subscription = get_data(&session, "subscription/detail");
+            time_t sampled_at = time(NULL);
+            success += zenmux_parse_quota(subscription, sampled_at, snapshot);
+            if (subscription && !snapshot->has_five_hour && !snapshot->has_seven_day) serial_status("\nZG1 NO_QUOTA\n");
+            cJSON_Delete(subscription);
+
+            cJSON *balance = get_data(&session, "payg/balance");
+            success += zenmux_parse_balance(balance, snapshot);
+            cJSON_Delete(balance);
+
+            char dates[ZENMUX_BILLING_DAYS][ZENMUX_DATE_SIZE];
+            if (zenmux_billing_dates(sampled_at, dates)) {
+                char endpoint[128];
+                snprintf(endpoint, sizeof(endpoint), "cost?type=cost&query_dimension=BIZ_DT&query_time=%s&bill_types=metered,fallbackMetered",
+                         dates[ZENMUX_BILLING_DAYS - 1]);
+                cJSON *cost = get_data(&session, endpoint);
+                success += zenmux_parse_cost(cost, snapshot);
+                cJSON_Delete(cost);
+
+                int32_t hourly[ZENMUX_BILLING_DAYS * HOURLY_REQUEST_BUCKETS];
+                for (size_t index = 0; index < sizeof(hourly) / sizeof(hourly[0]); ++index) {
+                    hourly[index] = UNKNOWN_REQUEST_COUNT;
+                }
+                for (unsigned day = 0; day < ZENMUX_BILLING_DAYS; ++day) {
+                    snprintf(endpoint, sizeof(endpoint), "usage?type=usage&query_dimension=BIZ_DT&query_time=%s", dates[day]);
+                    cJSON *usage = get_data(&session, endpoint);
+                    success += zenmux_parse_usage(usage, dates[day], hourly + day * HOURLY_REQUEST_BUCKETS);
+                    cJSON_Delete(usage);
+                }
+                zenmux_build_trend(hourly, snapshot);
+            }
+            double elapsed = difftime(time(NULL), sampled_at);
+            if (snapshot->window == WINDOW_ACTIVE && elapsed > 0) {
+                snapshot->reset_seconds = elapsed >= snapshot->reset_seconds ? 0 : snapshot->reset_seconds - (unsigned)elapsed;
+            }
         }
-        esp_http_client_cleanup(client);
+        esp_http_client_cleanup(session.client);
     }
     free(response);
-    return ok;
+    if (success == 3 + ZENMUX_BILLING_DAYS) return DASHBOARD_LIVE_READY;
+    if (snapshot->has_five_hour || snapshot->has_seven_day || snapshot->has_balance ||
+        snapshot->has_cost || snapshot->request_buckets) return DASHBOARD_LIVE_PARTIAL;
+    return DASHBOARD_LIVE_ERROR;
 }
 
 static void live_worker(void *context)
@@ -347,7 +359,6 @@ static void live_worker(void *context)
     tzset();
     wait_for_setup(&config, key);
     serial_status("\nZG1 CONNECTING\n");
-    publish(DASHBOARD_LIVE_REFRESHING, NULL);
     bool started = start_wifi(&config);
     mbedtls_platform_zeroize(&config, sizeof(config));
     if (!started) {
@@ -358,19 +369,24 @@ static void live_worker(void *context)
     }
     bool has_data = false;
     for (;;) {
+        TickType_t start = xTaskGetTickCount();
+        publish(DASHBOARD_LIVE_REFRESHING, NULL);
         dashboard_snapshot_t snapshot = {0};
         bool connected = connect_wifi();
         if (connected) serial_status("\nZG1 WIFI_OK\n");
-        if (connected && fetch_quota(key, &snapshot)) {
+        dashboard_live_status_t status = connected ? fetch_snapshot(key, &snapshot) : DASHBOARD_LIVE_ERROR;
+        ulTaskNotifyTake(pdTRUE, 0);
+        if (status != DASHBOARD_LIVE_ERROR) {
             has_data = true;
-            serial_status("\nZG1 OK\n");
-            publish(snapshot.has_five_hour && snapshot.has_seven_day && snapshot.window != WINDOW_UNKNOWN
-                    ? DASHBOARD_LIVE_READY : DASHBOARD_LIVE_PARTIAL, &snapshot);
+            serial_status(status == DASHBOARD_LIVE_READY ? "\nZG1 OK\n" : "\nZG1 PARTIAL\n");
+            publish(status, &snapshot);
         } else {
             serial_status("\nZG1 FAILED\n");
             publish(has_data ? DASHBOARD_LIVE_STALE : DASHBOARD_LIVE_ERROR, NULL);
         }
-        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        TickType_t elapsed = xTaskGetTickCount() - start;
+        TickType_t period = pdMS_TO_TICKS(REFRESH_MS);
+        ulTaskNotifyTake(pdTRUE, elapsed < period ? period - elapsed : period);
     }
 }
 

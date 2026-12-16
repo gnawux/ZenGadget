@@ -2,7 +2,7 @@
 
 English · [简体中文](README.zh-CN.md)
 
-ZenGadget is an ESP32 desk gadget prototype for checking ZenMux or other AI service usage at a glance. It has a three-page offline demo and a live ZenMux quota test on the 1.75-inch board.
+ZenGadget is an ESP32 desk gadget prototype for checking ZenMux or other AI service usage at a glance. It has a three-page offline demo and an opt-in live dashboard for the 1.75-inch board.
 
 ## What It Might Show
 
@@ -30,5 +30,5 @@ Firmware builds for both boards. The 1.75C has been tested on-device, including 
 
 ## Next Steps
 
-1. Extend the [1.75C live test](firmware/README.md#live-zenmux-quota-over-a-hotspot-175c-bench-test) to PayGo balance, charges, and request history. The [desktop simulator](firmware/README.md#desktop-simulator) already supports those reads.
+1. Validate the [1.75C live dashboard](firmware/README.md#live-zenmux-dashboard-over-a-hotspot-175c-bench-test) on-device for PayGo balance, charges, request history, and minute-by-minute refresh. The [desktop simulator](firmware/README.md#desktop-simulator) supports manual refresh.
 2. Verify the 2.8C display and touch, and check 1.75C charging, runtime, and sleep/wake. Measure both boards before designing a stand or enclosure.

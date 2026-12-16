@@ -39,13 +39,14 @@ def wait_for_board(port):
 def wait_for_result(port):
     messages = {
         b"ZG1 CONNECTING": "Setup accepted. Connecting to the hotspot…",
-        b"ZG1 WIFI_OK": "Wi-Fi connected. Reading ZenMux subscription over HTTPS…",
+        b"ZG1 WIFI_OK": "Wi-Fi connected. Reading the ZenMux dashboard over HTTPS…",
         b"ZG1 WIFI_FAILED": "Could not join the hotspot. Check 2.4 GHz, the network name and password.",
         b"ZG1 WIFI_START_FAILED": "The board could not start a Wi-Fi connection attempt.",
         b"ZG1 WIFI_NO_IP": "Joined the hotspot but did not get an IP address (DHCP timed out).",
         b"ZG1 WIFI_TIMEOUT": "Wi-Fi association timed out before the board joined the hotspot.",
         b"ZG1 TLS_OR_HTTP": "HTTPS request failed. Check hotspot Internet access and your Mac's clock.",
         b"ZG1 NO_QUOTA": "ZenMux did not return a readable subscription quota.",
+        b"ZG1 RESPONSE_LIMIT": "A ZenMux response exceeded the device's size limit.",
     }
     wifi_reasons = {
         2: "Wi-Fi authentication timed out.",
@@ -58,7 +59,7 @@ def wait_for_result(port):
         211: "Hotspot security did not meet the WPA2 minimum.",
         212: "Hotspot signal was too weak.",
     }
-    deadline = time.monotonic() + 65
+    deadline = time.monotonic() + 90
     while time.monotonic() < deadline:
         line = port.read_until(size=1024).strip()
         if line in messages:
@@ -71,8 +72,9 @@ def wait_for_result(port):
             print("ZenMux rejected the Platform Key or its permissions.", flush=True)
         elif line.startswith(b"ZG1 HTTP ") and line[-3:].isdigit() and len(line) == 12:
             print(f"ZenMux returned HTTP {line[-3:].decode('ascii')}.", flush=True)
-        elif line == b"ZG1 OK":
-            print("Live subscription received. Check the Quota page; tap the top label to refresh.")
+        elif line in (b"ZG1 OK", b"ZG1 PARTIAL"):
+            print("Live dashboard received." if line == b"ZG1 OK" else "Live dashboard received with some fields unavailable.")
+            print("The board refreshes every minute. Tap the top label to refresh now.")
             return
         elif line in (b"ZG1 BAD_SETUP", b"ZG1 WIFI_INIT", b"ZG1 FAILED"):
             raise SystemExit("Setup or sync failed. Reboot the board before sending new credentials.")
