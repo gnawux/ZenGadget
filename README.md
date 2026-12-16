@@ -2,7 +2,18 @@
 
 English · [简体中文](README.zh-CN.md)
 
-ZenGadget is an ESP32 desk gadget prototype for checking ZenMux or other AI service usage at a glance. It has a three-page offline demo and an opt-in live dashboard for the 1.75-inch board.
+ZenGadget is an ESP32 desk gadget prototype for checking [ZenMux](https://zenmux.ai) or other AI service usage at a glance. It has a three-page offline demo and an opt-in live dashboard for the 1.75-inch board.
+
+## Demos
+
+Both clips were filmed on the 1.75-inch AMOLED prototype. Select a thumbnail to open the video.
+
+| Offline quota aquarium | Live ZenMux dashboard |
+| --- | --- |
+| [![The octopus swimming below the waterline at 68% remaining](docs/media/aquarium-offline.jpg)](docs/media/aquarium-offline.mp4) | [![The live dashboard showing its 24-hour request chart](docs/media/dashboard-live.jpg)](docs/media/dashboard-live.mp4) |
+| [Watch the 25-second demo](docs/media/aquarium-offline.mp4): tap through mock quota levels, from a full tank to a nearly dry one. | [Watch the 14-second demo](docs/media/dashboard-live.mp4): swipe from live quota to PayGo balance and the 24-hour request chart. |
+
+See the [round-screen design sketches](docs/round-screen-concept.md) for the original layout concepts.
 
 ## What It Might Show
 
@@ -30,5 +41,5 @@ Firmware builds for both boards. The 1.75C has been tested on-device, including 
 
 ## Next Steps
 
-1. Validate the [1.75C live dashboard](firmware/README.md#live-zenmux-dashboard-over-a-hotspot-175c-bench-test) on-device for PayGo balance, charges, request history, and minute-by-minute refresh. The [desktop simulator](firmware/README.md#desktop-simulator) supports manual refresh.
+1. Continue testing the [1.75C live dashboard](firmware/README.md#live-zenmux-aquarium-over-wi-fi-175c-bench-test) for billing-day charges and sustained minute-by-minute refresh. The [desktop simulator](firmware/README.md#desktop-simulator) supports manual refresh.
 2. Verify the 2.8C display and touch, and check 1.75C charging, runtime, and sleep/wake. Measure both boards before designing a stand or enclosure.
