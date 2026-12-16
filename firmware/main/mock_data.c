@@ -33,5 +33,11 @@ const mock_snapshot_t mock_scenarios[MOCK_SCENARIO_COUNT] = {
             .request_buckets = MOCK_REQUEST_BUCKETS, .requests = {0, 5, 12, 13, 39, 42, 32, 66, 51, 32, 21, 11},
         },
     },
+    {
+        .name = "NEAR EMPTY", .data = {
+            .has_five_hour = true, .has_seven_day = true, .window = WINDOW_ACTIVE,
+            .five_hour_percent = 4, .seven_day_percent = 24, .reset_seconds = 830,
+        },
+    },
     {.name = "NO DATA"},
 };

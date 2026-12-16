@@ -1,4 +1,4 @@
-set(sources main.c dashboard.c mock_data.c zenmux_logo.c)
+set(sources main.c dashboard.c mock_data.c quota_aquarium.c zenmux_logo.c)
 if(ZENGADGET_USB_LIVE)
     list(APPEND sources usb_live.c zenmux_snapshot.c)
 endif()

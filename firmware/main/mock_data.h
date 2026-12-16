@@ -8,5 +8,5 @@ typedef struct {
     dashboard_snapshot_t data;
 } mock_snapshot_t;
 
-enum { MOCK_SCENARIO_COUNT = 5 };
+enum { MOCK_SCENARIO_COUNT = 6 };
 extern const mock_snapshot_t mock_scenarios[MOCK_SCENARIO_COUNT];

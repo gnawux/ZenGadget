@@ -3,6 +3,7 @@
 #include <inttypes.h>
 
 #include "mock_data.h"
+#include "quota_aquarium.h"
 
 enum { PAGE_COUNT = 3 };
 
@@ -25,7 +26,6 @@ static struct {
     bool live_data_stale;
     dashboard_snapshot_t live_data;
     lv_obj_t *scenario_labels[PAGE_COUNT];
-    lv_obj_t *arc;
     lv_obj_t *quota;
     lv_obj_t *reset;
     lv_obj_t *weekly;
@@ -129,7 +129,8 @@ static void refresh_dashboard(void)
     const dashboard_snapshot_t *snapshot = current_data();
     bool stale = data_is_stale();
     bool live = ui.request_refresh != NULL;
-    uint32_t quota_color = stale ? secondary : mint;
+    uint32_t quota_color = stale ? secondary :
+                           (snapshot->has_five_hour && snapshot->five_hour_percent < 10 ? amber : mint);
     for (unsigned page = 0; page < PAGE_COUNT; ++page) {
         uint32_t color = stale ? amber : secondary;
         if (live) {
@@ -152,8 +153,7 @@ static void refresh_dashboard(void)
         lv_obj_set_style_text_color(ui.scenario_labels[page], lv_color_hex(color), 0);
     }
 
-    lv_arc_set_value(ui.arc, snapshot->has_five_hour ? (int32_t)snapshot->five_hour_percent : 0);
-    lv_obj_set_style_arc_color(ui.arc, lv_color_hex(quota_color), LV_PART_INDICATOR);
+    quota_aquarium_set(snapshot->has_five_hour, snapshot->five_hour_percent);
     lv_obj_set_style_text_color(ui.quota, lv_color_hex(quota_color), 0);
     bool low_week = snapshot->has_seven_day && !stale && snapshot->seven_day_percent <= 10;
     lv_obj_set_style_text_color(ui.weekly, lv_color_hex(low_week ? amber : secondary), 0);
@@ -240,7 +240,7 @@ static lv_obj_t *make_page(lv_obj_t *pager, unsigned index)
     lv_obj_t *scenario_button = lv_button_create(page);
     lv_obj_remove_style_all(scenario_button);
     lv_obj_set_size(scenario_button, scaled(240), scaled(44));
-    place(scenario_button, 240, 76);
+    place(scenario_button, 240, index == 0 ? 55 : 76);
     lv_obj_add_event_cb(scenario_button, next_scenario, LV_EVENT_SHORT_CLICKED, NULL);
     ui.scenario_labels[index] = lv_label_create(scenario_button);
     lv_obj_set_style_text_font(ui.scenario_labels[index], &lv_font_montserrat_20, 0);
@@ -254,31 +254,19 @@ static lv_obj_t *make_page(lv_obj_t *pager, unsigned index)
         lv_obj_set_style_radius(marker, LV_RADIUS_CIRCLE, 0);
         lv_obj_set_style_bg_opa(marker, LV_OPA_COVER, 0);
         lv_obj_set_style_bg_color(marker, lv_color_hex(dot == index ? foreground : grid), 0);
-        place(marker, 222 + (int32_t)dot * 18, 414);
+        place(marker, 222 + (int32_t)dot * 18, index == 0 ? 457 : 414);
     }
     return page;
 }
 
-static void create_quota(lv_obj_t *page)
+static void create_quota(lv_obj_t *page, lv_obj_t *pager)
 {
-    ui.arc = lv_arc_create(page);
-    lv_obj_set_size(ui.arc, scaled(450), scaled(450));
-    lv_obj_center(ui.arc);
-    lv_obj_move_background(ui.arc);
-    lv_arc_set_rotation(ui.arc, 135);
-    lv_arc_set_bg_angles(ui.arc, 0, 270);
-    lv_arc_set_range(ui.arc, 0, 100);
-    lv_obj_set_style_arc_width(ui.arc, scaled(12), LV_PART_MAIN);
-    lv_obj_set_style_arc_width(ui.arc, scaled(12), LV_PART_INDICATOR);
-    lv_obj_set_style_arc_color(ui.arc, lv_color_hex(grid), LV_PART_MAIN);
-    lv_obj_remove_style(ui.arc, NULL, LV_PART_KNOB | LV_STATE_ANY);
-    lv_obj_remove_flag(ui.arc, LV_OBJ_FLAG_CLICKABLE);
-
-    page_heading(page, "5-HOUR\nQUOTA", 136);
-    ui.quota = label(page, "", &lv_font_montserrat_48, mint, 240, 208);
-    label(page, "remaining", &lv_font_montserrat_20, secondary, 240, 252);
-    ui.reset = label(page, "", &lv_font_montserrat_26, foreground, 240, 302);
-    ui.weekly = label(page, "", &lv_font_montserrat_20, secondary, 240, 353);
+    quota_aquarium_create(page, pager);
+    label(page, "5-HOUR QUOTA", &lv_font_montserrat_26, foreground, 240, 101);
+    ui.quota = label(page, "", &lv_font_montserrat_48, mint, 240, 155);
+    label(page, "remaining", &lv_font_montserrat_20, secondary, 240, 195);
+    ui.reset = label(page, "", &lv_font_montserrat_26, foreground, 240, 235);
+    ui.weekly = label(page, "", &lv_font_montserrat_20, secondary, 240, 275);
 }
 
 static void create_account(lv_obj_t *page)
@@ -324,7 +312,7 @@ void dashboard_create_live(lv_display_t *display, void (*request_refresh)(void))
     lv_obj_set_style_bg_color(pager, lv_color_hex(background), 0);
     lv_obj_set_style_bg_opa(pager, LV_OPA_COVER, 0);
 
-    create_quota(make_page(pager, 0));
+    create_quota(make_page(pager, 0), pager);
     create_account(make_page(pager, 1));
     create_trend(make_page(pager, 2));
     lv_tileview_set_tile_by_index(pager, 0, 0, LV_ANIM_OFF);

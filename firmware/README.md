@@ -4,13 +4,13 @@ The offline dashboard uses one LVGL 9.5.0 UI for both round displays. It has no 
 
 ## Offline Demo
 
-- **Quota:** 5-hour remaining quota ring, natural-reset countdown, and a 7-day low-quota warning. The countdown never triggers a reset.
+- **Quota:** An animated aquarium shows the 5-hour remaining quota alongside the natural-reset countdown and 7-day remaining quota. The octopus swims slowly, turns at the edges, and settles near the bottom when the tank is nearly dry. The countdown never triggers a reset.
 - **Account:** PayGo balance and today's charges.
 - **Requests:** The last 24 hours in twelve 2-hour buckets, with a total and peak. A zero-usage window is distinct from missing data.
 
-The dashboard starts on Quota. Swipe left or right between the three pages; it does not auto-advance or wrap. Tap the `MOCK` label on any page to cycle through normal, low weekly quota, window not started, stale, and missing data. Stale values remain visible and marked, but their countdown is hidden.
+The dashboard starts on Quota. Swipe left or right between the three pages; it does not auto-advance or wrap. Tap the `MOCK` label on any page to cycle through normal, low weekly quota, window not started, stale, nearly empty, and missing data. Stale values remain visible and marked, but their countdown is hidden.
 
-Each page pairs a two-line heading with the white ZenMux mark from [`logo_dark.png`](../resources/ZenMux%20brand/PNG/logo_dark.png), embedded as an 88 × 88 LVGL A4 image so both the device and desktop can render it without a PNG decoder.
+Account and Requests pair a two-line heading with the white ZenMux mark from [`logo_dark.png`](../resources/ZenMux%20brand/PNG/logo_dark.png), embedded as an 88 × 88 LVGL A4 image so both the device and desktop can render it without a PNG decoder.
 
 ## Desktop Simulator
 
@@ -36,7 +36,7 @@ Click `LIVE: TAP TO SYNC` for the first read. Click the top label again to refre
 
 The trend uses the last 24 hourly slots ending at the newest report found across the host's current and previous date queries. Gaps remain unknown, and the sum covers only reported hours. Billing time-zone boundaries are not assumed. A null charge total displays as `--`. `PARTIAL` means one or more reads failed; `STALE` retains the previous snapshot when the refresh fails completely.
 
-### Live ZenMux dashboard over a hotspot (1.75C bench test)
+### Live ZenMux aquarium over Wi-Fi (1.75C bench test)
 
 From the repository root, build the opt-in profile with ESP-IDF v5.5.6 active:
 
@@ -55,7 +55,7 @@ python provision_usb_live.py /dev/cu.usbmodem2101
 
 Enter the 2.4 GHz WPA2 hotspot name and password at the prompts. The password is hidden. The script sends the credentials and the host's current time over USB, so set the host clock correctly. Credentials are only held in board RAM, not written to flash or logged. Once provisioned, the board can run on battery without USB. Any reboot requires provisioning again.
 
-The board refreshes all three pages immediately and then once per minute. Tap the status label to refresh sooner; refreshes do not overlap. Each cycle makes up to five read-only GETs to `https://zenmux.dev` with TLS certificate and hostname validation and no redirects: subscription detail, PayGo balance, cost, and two daily usage queries. Cost and usage require a personal Management API Key.
+The board refreshes all three pages immediately and then once per minute. The Quota aquarium uses the real 5-hour remaining quota and stays hidden until a quota is available. Tap the status label to refresh sooner; refreshes do not overlap. Each cycle makes up to five read-only GETs to `https://zenmux.dev` with TLS certificate and hostname validation and no redirects: subscription detail, PayGo balance, cost, and two daily usage queries. Cost and usage require a personal Management API Key.
 
 - **Account:** USD PayGo balance and metered/fallback charges for the requested billing date. A null charge total displays as `--`.
 - **Requests:** Reported calls across the 24 hourly slots ending at the newest report. Gaps remain unknown, not zero; the total covers only reported hours. The board selects the current and previous query dates from its UTC clock; ZenMux's billing time zone is not assumed.
