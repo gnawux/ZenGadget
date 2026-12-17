@@ -14,9 +14,7 @@
 #include "esp_check.h"
 #include "esp_crt_bundle.h"
 #include "esp_event.h"
-#ifdef ZENGADGET_USB_DIAGNOSTICS
 #include "esp_heap_caps.h"
-#endif
 #include "esp_http_client.h"
 #include "esp_log.h"
 #include "esp_netif.h"
@@ -653,8 +651,15 @@ void usb_live_dashboard_create(lv_display_t *display)
     lv_timer_create(update_dashboard, 100, NULL);
 }
 
+static void *allocate_json_in_psram(size_t size)
+{
+    return heap_caps_malloc(size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+}
+
 void usb_live_start(void)
 {
+    cJSON_Hooks hooks = {.malloc_fn = allocate_json_in_psram, .free_fn = heap_caps_free};
+    cJSON_InitHooks(&hooks);
     ESP_ERROR_CHECK(xTaskCreate(live_worker, "zenmux_live", 8192, NULL, 5, &worker) == pdPASS
                     ? ESP_OK : ESP_ERR_NO_MEM);
 }

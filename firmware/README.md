@@ -65,6 +65,8 @@ The board refreshes all three pages immediately and then once per minute. The Qu
 - **Errors:** `PARTIAL` shows whichever data arrived. `STALE` keeps the previous snapshot when a refresh returns no usable data.
 - **Setup and reset diagnostics:** `SETUP FAILED` means USB or Wi-Fi initialization failed. Check the serial log, then restart and provision again. This is separate from ordinary disconnects, which the firmware retries. The startup log reports `Reset reason: <name> (<code>)`; capture it with host timestamps if investigating an unexpected reset. These diagnostics do not include credentials.
 
+The live firmware sets cJSON's allocator before starting the network worker. Response trees use PSRAM without falling back to internal RAM, leaving internal memory available for Wi-Fi. If a tree cannot be allocated, that response is treated as a failed read.
+
 ### Opt-in live crash capture
 
 For a diagnostic build, add `-D ZENGADGET_USB_DIAGNOSTICS=ON` to the live build and use a separate build directory and `SDKCONFIG`. Each completed request emits a short `RESPONSE` record containing the HTTP status, transport result, and buffered byte count. Optional `SHAPE` records carry a bounded, redacted preview before parsing. They keep only recognized JSON field names and structural markers, not raw bodies, scalar values, headers, or credentials. The default live build leaves this logging off.
