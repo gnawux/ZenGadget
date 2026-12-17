@@ -29,6 +29,9 @@ SHAPE = re.compile(
 TRANSPORT = re.compile(
     rb"ZGDIAG HTTP_TRANSPORT " + ENDPOINT + rb" err=-?[0-9]+ errno=-?[0-9]+ tls=-?[0-9]+ tls_code=-?[0-9]+ tls_flags=[0-9a-f]+"
 )
+HEAP = re.compile(
+    rb"ZGDIAG HEAP (?:AFTER_HTTP|WITH_TREE|AFTER_FREE) " + ENDPOINT + rb" free=[0-9]+ largest=[0-9]+"
+)
 LOCAL_PHASE = re.compile(rb"ZGDIAG (?:SNAPSHOT_PUBLISH|UI_APPLY_BEGIN|UI_APPLY_DONE|WORKER_STACK_MIN [0-9]+)")
 WRITE_DROPPED = re.compile(rb"ZGDIAG WRITE_DROPPED$")
 PANIC = re.compile(
@@ -36,6 +39,8 @@ PANIC = re.compile(
     rb"Guru Meditation Error: Core\s+[01] panicked \([A-Za-z0-9 _-]+\)|"
     rb"Backtrace:(?:\s+0x[0-9a-f]+:0x[0-9a-f]+)+(?:\s+\|<-CORRUPTED)?|"
     rb"abort\(\) was called at PC 0x[0-9a-f]+ on core [01]|"
+    rb"ESP_ERROR_CHECK failed: esp_err_t 0x[0-9a-f]{1,8}\b"
+    rb"(?: \((?:ESP_ERR_[A-Z0-9_]+|ESP_FAIL|UNKNOWN ERROR)\))?(?: at 0x[0-9a-f]{8}\b)?|"
     rb"assert failed: [a-zA-Z0-9_]+ [a-zA-Z0-9_./-]+:[0-9]+|"
     rb"Brownout detector was triggered|(?:Interrupt|Task) watchdog got triggered|"
     rb"A stack overflow in task [a-zA-Z0-9_-]+"
@@ -70,8 +75,8 @@ def capture(port, output):
                 status = STATUS.fullmatch(line)
                 panic = PANIC.search(line)
                 match = (status or panic or PHASE.fullmatch(line) or RESPONSE.fullmatch(line)
-                         or SHAPE.fullmatch(line) or TRANSPORT.fullmatch(line) or LOCAL_PHASE.fullmatch(line)
-                         or WRITE_DROPPED.search(line))
+                         or SHAPE.fullmatch(line) or TRANSPORT.fullmatch(line) or HEAP.fullmatch(line)
+                         or LOCAL_PHASE.fullmatch(line) or WRITE_DROPPED.search(line))
                 if match:
                     entry = f"{datetime.now().astimezone().isoformat(timespec='seconds')} {match.group().decode('ascii')}"
                     print(entry, file=output, flush=True)

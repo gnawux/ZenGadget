@@ -71,6 +71,7 @@ For a diagnostic build, add `-D ZENGADGET_USB_DIAGNOSTICS=ON` to the live build 
 
 - `HTTP_TRANSPORT` includes the connection error, socket errno, and TLS diagnostics; the client is closed before the next endpoint. `HTTP_STATUS` means transport succeeded but the status was not 200.
 - `JSON_DEPTH_LIMIT` means the live firmware rejected more than 32 levels of nesting before invoking cJSON. `JSON_PARSE_FAILED` means cJSON did not produce a tree (for example, invalid JSON or allocation failure). `JSON_SCHEMA` is a parsed body whose ZenMux envelope was rejected.
+- `HEAP` reports total free bytes and the largest contiguous free block in byte-addressable internal RAM. `AFTER_HTTP` samples after the HTTP call returns; `WITH_TREE` and `AFTER_FREE` sample on either side of freeing the parsed data. Both tree samples are written after release so logging does not hold the tree live.
 - `WORKER_STACK_MIN` reports the minimum free space on the network task's stack in bytes. `SNAPSHOT_PUBLISH`, `UI_APPLY_BEGIN`, and `UI_APPLY_DONE` help distinguish network work from applying data to the dashboard. `WRITE_DROPPED` means a diagnostic record could not be queued.
 
 On macOS or Linux, start the monitor **before** provisioning, with a new log path inside the ignored `build/` directory:
@@ -79,7 +80,7 @@ On macOS or Linux, start the monitor **before** provisioning, with a new log pat
 python monitor_usb_live.py /dev/cu.usbmodem2101 build/live-crash.log
 ```
 
-Pass the printed relay port to `provision_usb_live.py` in another terminal. Do not open the physical port again: opening it can itself reset the board. The monitor timestamps selected panic messages and backtrace addresses without saving the register dump or provisioning traffic. Keep the matching `zengadget.elf`; use `xtensa-esp32s3-elf-addr2line -pfiaC -e build/<diagnostic-profile>/zengadget.elf <PC>` on the PC (first address) of each backtrace pair.
+Pass the printed relay port to `provision_usb_live.py` in another terminal. Do not open the physical port again: opening it can itself reset the board. The monitor timestamps selected panic messages, including the `ESP_ERROR_CHECK` error code and call address when present, and backtrace addresses without saving the register dump or provisioning traffic. Keep the matching `zengadget.elf`; use `xtensa-esp32s3-elf-addr2line -pfiaC -e build/<diagnostic-profile>/zengadget.elf <PC>` on the PC (first address) of each backtrace pair.
 
 ## Build
 

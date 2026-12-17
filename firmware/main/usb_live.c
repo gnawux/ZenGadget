@@ -14,6 +14,9 @@
 #include "esp_check.h"
 #include "esp_crt_bundle.h"
 #include "esp_event.h"
+#ifdef ZENGADGET_USB_DIAGNOSTICS
+#include "esp_heap_caps.h"
+#endif
 #include "esp_http_client.h"
 #include "esp_log.h"
 #include "esp_netif.h"
@@ -169,6 +172,21 @@ static void log_api_phase(const char *phase, const char *endpoint)
 {
     char record[176];
     snprintf(record, sizeof(record), "\nZGDIAG %s %s\n", phase, endpoint);
+    write_diagnostic(record, pdMS_TO_TICKS(100));
+}
+
+static multi_heap_info_t internal_heap(void)
+{
+    multi_heap_info_t heap;
+    heap_caps_get_info(&heap, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    return heap;
+}
+
+static void log_heap(const char *phase, const char *endpoint, const multi_heap_info_t *heap)
+{
+    char record[208];
+    snprintf(record, sizeof(record), "\nZGDIAG HEAP %s %s free=%zu largest=%zu\n",
+             phase, endpoint, heap->total_free_bytes, heap->largest_free_block);
     write_diagnostic(record, pdMS_TO_TICKS(100));
 }
 
@@ -404,6 +422,8 @@ static cJSON *get_data(zenmux_session_t *session, const char *endpoint)
     esp_err_t result = esp_http_client_perform(session->client);
     int status = esp_http_client_get_status_code(session->client);
 #ifdef ZENGADGET_USB_DIAGNOSTICS
+    multi_heap_info_t after_http = internal_heap();
+    log_heap("AFTER_HTTP", endpoint, &after_http);
     log_response(endpoint, result, status, response);
 #endif
     if (result != ESP_OK) {
@@ -458,6 +478,22 @@ static cJSON *get_data(zenmux_session_t *session, const char *endpoint)
     return data;
 }
 
+static void release_data(cJSON *data, const char *endpoint)
+{
+    if (!data) return;
+#ifdef ZENGADGET_USB_DIAGNOSTICS
+    multi_heap_info_t with_tree = internal_heap();
+#else
+    (void)endpoint;
+#endif
+    cJSON_Delete(data);
+#ifdef ZENGADGET_USB_DIAGNOSTICS
+    multi_heap_info_t after_free = internal_heap();
+    log_heap("WITH_TREE", endpoint, &with_tree);
+    log_heap("AFTER_FREE", endpoint, &after_free);
+#endif
+}
+
 static dashboard_live_status_t fetch_snapshot(const char *key, dashboard_snapshot_t *snapshot)
 {
     response_t *response = malloc(sizeof(*response));
@@ -480,15 +516,17 @@ static dashboard_live_status_t fetch_snapshot(const char *key, dashboard_snapsho
         esp_err_t result = esp_http_client_set_header(session.client, "Authorization", authorization);
         mbedtls_platform_zeroize(authorization, sizeof(authorization));
         if (result == ESP_OK) {
-            cJSON *subscription = get_data(&session, "subscription/detail");
+            const char *subscription_endpoint = "subscription/detail";
+            cJSON *subscription = get_data(&session, subscription_endpoint);
             time_t sampled_at = time(NULL);
             success += zenmux_parse_quota(subscription, sampled_at, snapshot);
             if (subscription && !snapshot->has_five_hour && !snapshot->has_seven_day) serial_status("\nZG1 NO_QUOTA\n");
-            cJSON_Delete(subscription);
+            release_data(subscription, subscription_endpoint);
 
-            cJSON *balance = get_data(&session, "payg/balance");
+            const char *balance_endpoint = "payg/balance";
+            cJSON *balance = get_data(&session, balance_endpoint);
             success += zenmux_parse_balance(balance, snapshot);
-            cJSON_Delete(balance);
+            release_data(balance, balance_endpoint);
 
             char dates[ZENMUX_BILLING_DAYS][ZENMUX_DATE_SIZE];
             if (zenmux_billing_dates(sampled_at, dates)) {
@@ -497,7 +535,7 @@ static dashboard_live_status_t fetch_snapshot(const char *key, dashboard_snapsho
                          dates[ZENMUX_BILLING_DAYS - 1]);
                 cJSON *cost = get_data(&session, endpoint);
                 success += zenmux_parse_cost(cost, snapshot);
-                cJSON_Delete(cost);
+                release_data(cost, endpoint);
 
                 int32_t hourly[ZENMUX_BILLING_DAYS * HOURLY_REQUEST_BUCKETS];
                 for (size_t index = 0; index < sizeof(hourly) / sizeof(hourly[0]); ++index) {
@@ -507,7 +545,7 @@ static dashboard_live_status_t fetch_snapshot(const char *key, dashboard_snapsho
                     snprintf(endpoint, sizeof(endpoint), "usage?type=usage&query_dimension=BIZ_DT&query_time=%s", dates[day]);
                     cJSON *usage = get_data(&session, endpoint);
                     success += zenmux_parse_usage(usage, dates[day], hourly + day * HOURLY_REQUEST_BUCKETS);
-                    cJSON_Delete(usage);
+                    release_data(usage, endpoint);
                 }
                 zenmux_build_trend(hourly, snapshot);
             }
