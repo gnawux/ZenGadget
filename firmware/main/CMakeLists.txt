@@ -8,3 +8,6 @@ target_compile_definitions(${COMPONENT_LIB} PRIVATE ZENGADGET_BOARD="${ZENGADGET
 if(ZENGADGET_USB_LIVE)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE ZENGADGET_USB_LIVE=1)
 endif()
+if(ZENGADGET_USB_DIAGNOSTICS)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE ZENGADGET_USB_DIAGNOSTICS=1)
+endif()

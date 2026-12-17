@@ -65,6 +65,22 @@ The board refreshes all three pages immediately and then once per minute. The Qu
 - **Errors:** `PARTIAL` shows whichever data arrived. `STALE` keeps the previous snapshot when a refresh returns no usable data.
 - **Setup and reset diagnostics:** `SETUP FAILED` means USB or Wi-Fi initialization failed. Check the serial log, then restart and provision again. This is separate from ordinary disconnects, which the firmware retries. The startup log reports `Reset reason: <name> (<code>)`; capture it with host timestamps if investigating an unexpected reset. These diagnostics do not include credentials.
 
+### Opt-in live crash capture
+
+For a diagnostic build, add `-D ZENGADGET_USB_DIAGNOSTICS=ON` to the live build and use a separate build directory and `SDKCONFIG`. Each completed request emits a short `RESPONSE` record containing the HTTP status, transport result, and buffered byte count. Optional `SHAPE` records carry a bounded, redacted preview before parsing. They keep only recognized JSON field names and structural markers, not raw bodies, scalar values, headers, or credentials. The default live build leaves this logging off.
+
+- `HTTP_TRANSPORT` includes the connection error, socket errno, and TLS diagnostics; the client is closed before the next endpoint. `HTTP_STATUS` means transport succeeded but the status was not 200.
+- `JSON_DEPTH_LIMIT` means the live firmware rejected more than 32 levels of nesting before invoking cJSON. `JSON_PARSE_FAILED` means cJSON did not produce a tree (for example, invalid JSON or allocation failure). `JSON_SCHEMA` is a parsed body whose ZenMux envelope was rejected.
+- `WORKER_STACK_MIN` reports the minimum free space on the network task's stack in bytes. `SNAPSHOT_PUBLISH`, `UI_APPLY_BEGIN`, and `UI_APPLY_DONE` help distinguish network work from applying data to the dashboard. `WRITE_DROPPED` means a diagnostic record could not be queued.
+
+On macOS or Linux, start the monitor **before** provisioning, with a new log path inside the ignored `build/` directory:
+
+```sh
+python monitor_usb_live.py /dev/cu.usbmodem2101 build/live-crash.log
+```
+
+Pass the printed relay port to `provision_usb_live.py` in another terminal. Do not open the physical port again: opening it can itself reset the board. The monitor timestamps selected panic messages and backtrace addresses without saving the register dump or provisioning traffic. Keep the matching `zengadget.elf`; use `xtensa-esp32s3-elf-addr2line -pfiaC -e build/<diagnostic-profile>/zengadget.elf <PC>` on the PC (first address) of each backtrace pair.
+
 ## Build
 
 Use ESP-IDF **v5.5.6**. From the repository root, with that environment active:

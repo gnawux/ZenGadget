@@ -31,7 +31,7 @@
 #endif
 
 enum {
-    KEY_SIZE = 256, SERIAL_LINE_SIZE = 768, RESPONSE_SIZE = 256 * 1024, REFRESH_MS = 60000,
+    KEY_SIZE = 256, SERIAL_LINE_SIZE = 768, RESPONSE_SIZE = 256 * 1024, JSON_MAX_DEPTH = 32, REFRESH_MS = 60000,
     LINK_UP = 1, LINK_FAILED = 2, LINK_ASSOCIATED = 4,
 };
 
@@ -69,11 +69,130 @@ static void serial_status(const char *line)
     }
 }
 
+static bool json_depth_allowed(const char *text, size_t length)
+{
+    unsigned depth = 0;
+    bool quoted = false;
+    for (size_t cursor = 0; cursor < length; ++cursor) {
+        char value = text[cursor];
+        if (quoted) {
+            if (value == '\\' && cursor + 1 < length) ++cursor;
+            else if (value == '"') quoted = false;
+        } else if (value == '"') {
+            quoted = true;
+        } else if (value == '{' || value == '[') {
+            if (++depth > JSON_MAX_DEPTH) return false;
+        } else if ((value == '}' || value == ']') && depth) {
+            --depth;
+        }
+    }
+    return true;
+}
+
+#ifdef ZENGADGET_USB_DIAGNOSTICS
+static void write_diagnostic(const char *record, TickType_t wait)
+{
+    if (!usb_serial_jtag_is_connected()) return;
+    size_t length = strlen(record);
+    if (usb_serial_jtag_write_bytes(record, length, wait) != (int)length) {
+        ESP_LOGW(tag, "ZGDIAG WRITE_DROPPED");
+    }
+}
+
+static bool json_space(char value)
+{
+    return value == ' ' || value == '\t' || value == '\r' || value == '\n';
+}
+
+static const char *schema_key(const char *text, size_t length)
+{
+    static const char *const fields[] = {"success", "data", "quota_5_hour", "quota_7_day",
+        "remaining_flows", "max_flows", "resets_at", "currency", "total_credits", "summary",
+        "totalCost", "tokensByModel", "bizTime", "requestCounts"};
+    for (size_t index = 0; index < sizeof(fields) / sizeof(fields[0]); ++index) {
+        if (strlen(fields[index]) == length && memcmp(text, fields[index], length) == 0) return fields[index];
+    }
+    return "?";
+}
+
+static size_t append_shape(char *shape, size_t capacity, const response_t *response, size_t cursor)
+{
+    size_t used = 0;
+    while (cursor < response->length && used + 24 < capacity) {
+        char value = response->bytes[cursor++];
+        if (json_space(value)) continue;
+        if (value && strchr("{}[]:,", value)) {
+            shape[used++] = value;
+        } else if (value == '"') {
+            size_t start = cursor;
+            while (cursor < response->length && response->bytes[cursor] != '"') {
+                if (response->bytes[cursor++] == '\\' && cursor < response->length) ++cursor;
+            }
+            size_t length = cursor - start;
+            if (cursor < response->length) ++cursor;
+            while (cursor < response->length && json_space(response->bytes[cursor])) ++cursor;
+            const char *label = cursor < response->length && response->bytes[cursor] == ':'
+                                ? schema_key(response->bytes + start, length) : "?";
+            shape[used++] = '"';
+            size_t label_length = strlen(label);
+            memcpy(shape + used, label, label_length);
+            used += label_length;
+            shape[used++] = '"';
+        } else {
+            shape[used++] = '?';
+            while (cursor < response->length && !json_space(response->bytes[cursor]) &&
+                   response->bytes[cursor] && !strchr("{}[]:,\"", response->bytes[cursor])) ++cursor;
+        }
+    }
+    shape[used] = '\0';
+    return cursor;
+}
+
+static void log_response(const char *endpoint, esp_err_t result, int status, const response_t *response)
+{
+    char record[256];
+    snprintf(record, sizeof(record), "\nZGDIAG RESPONSE %s http=%d err=%d bytes=%zu overflow=%u\n",
+             endpoint, status, (int)result, response->length, (unsigned)response->overflow);
+    write_diagnostic(record, pdMS_TO_TICKS(100));
+
+    size_t cursor = 0;
+    for (unsigned part = 1; part <= 4 && cursor < response->length; ++part) {
+        char shape[112];
+        cursor = append_shape(shape, sizeof(shape), response, cursor);
+        snprintf(record, sizeof(record), "\nZGDIAG SHAPE %s part=%u more=%u tokens=%s\n",
+                 endpoint, part, (unsigned)(cursor < response->length), shape);
+        write_diagnostic(record, pdMS_TO_TICKS(100));
+    }
+}
+
+static void log_api_phase(const char *phase, const char *endpoint)
+{
+    char record[176];
+    snprintf(record, sizeof(record), "\nZGDIAG %s %s\n", phase, endpoint);
+    write_diagnostic(record, pdMS_TO_TICKS(100));
+}
+
+static void log_transport_failure(esp_http_client_handle_t client, const char *endpoint, esp_err_t result)
+{
+    int socket_errno = esp_http_client_get_errno(client);
+    int tls_code = 0;
+    int tls_flags = 0;
+    esp_err_t tls_error = esp_http_client_get_and_clear_last_tls_error(client, &tls_code, &tls_flags);
+    char record[224];
+    snprintf(record, sizeof(record), "\nZGDIAG HTTP_TRANSPORT %s err=%d errno=%d tls=%d tls_code=%d tls_flags=%x\n",
+             endpoint, (int)result, socket_errno, (int)tls_error, tls_code, (unsigned)tls_flags);
+    write_diagnostic(record, pdMS_TO_TICKS(100));
+}
+#endif
+
 static void publish(dashboard_live_status_t status, const dashboard_snapshot_t *snapshot)
 {
     update_t update = {.status = status, .has_snapshot = snapshot != NULL};
     if (snapshot) {
         update.snapshot = *snapshot;
+#ifdef ZENGADGET_USB_DIAGNOSTICS
+        write_diagnostic("\nZGDIAG SNAPSHOT_PUBLISH\n", 0);
+#endif
     }
     xQueueOverwrite(updates, &update);
 }
@@ -85,7 +204,13 @@ static void update_dashboard(lv_timer_t *timer)
     if (xQueueReceive(updates, &update, 0) == pdTRUE) {
         ui_can_refresh = update.status != DASHBOARD_LIVE_REFRESHING &&
                          update.status != DASHBOARD_LIVE_SETUP_FAILED;
+#ifdef ZENGADGET_USB_DIAGNOSTICS
+        if (update.has_snapshot) write_diagnostic("\nZGDIAG UI_APPLY_BEGIN\n", 0);
+#endif
         dashboard_set_live_status(update.status, update.has_snapshot ? &update.snapshot : NULL);
+#ifdef ZENGADGET_USB_DIAGNOSTICS
+        if (update.has_snapshot) write_diagnostic("\nZGDIAG UI_APPLY_DONE\n", 0);
+#endif
     }
 }
 
@@ -263,13 +388,36 @@ static cJSON *get_data(zenmux_session_t *session, const char *endpoint)
     if (session->blocked) return NULL;
     char url[192];
     int length = snprintf(url, sizeof(url), "%s%s", api_base, endpoint);
-    if (length < 0 || (size_t)length >= sizeof(url) || esp_http_client_set_url(session->client, url) != ESP_OK) return NULL;
+    if (length < 0 || (size_t)length >= sizeof(url) || esp_http_client_set_url(session->client, url) != ESP_OK) {
+#ifdef ZENGADGET_USB_DIAGNOSTICS
+        log_api_phase("HTTP_REQUEST_SETUP", endpoint);
+#endif
+        return NULL;
+    }
 
     response_t *response = session->response;
     response->length = 0;
     response->overflow = false;
+#ifdef ZENGADGET_USB_DIAGNOSTICS
+    log_api_phase("REQUEST", endpoint);
+#endif
     esp_err_t result = esp_http_client_perform(session->client);
     int status = esp_http_client_get_status_code(session->client);
+#ifdef ZENGADGET_USB_DIAGNOSTICS
+    log_response(endpoint, result, status, response);
+#endif
+    if (result != ESP_OK) {
+#ifdef ZENGADGET_USB_DIAGNOSTICS
+        log_transport_failure(session->client, endpoint, result);
+#endif
+        esp_http_client_close(session->client);
+        serial_status("\nZG1 TLS_OR_HTTP\n");
+        return NULL;
+    }
+#ifdef ZENGADGET_USB_DIAGNOSTICS
+    if (status != 200) log_api_phase("HTTP_STATUS", endpoint);
+    if (response->overflow) log_api_phase("RESPONSE_LIMIT", endpoint);
+#endif
     if (status >= 300 && status <= 599) {
         char diagnostic[32];
         snprintf(diagnostic, sizeof(diagnostic), "\nZG1 HTTP %d\n", status);
@@ -277,13 +425,26 @@ static cJSON *get_data(zenmux_session_t *session, const char *endpoint)
         session->blocked = status == 401 || status == 429;
         return NULL;
     }
-    if (result != ESP_OK || status != 200 || response->overflow) {
+    if (status != 200 || response->overflow) {
+        if (response->overflow) esp_http_client_close(session->client);
         serial_status(response->overflow ? "\nZG1 RESPONSE_LIMIT\n" : "\nZG1 TLS_OR_HTTP\n");
         return NULL;
     }
 
+    if (!json_depth_allowed(response->bytes, response->length)) {
+#ifdef ZENGADGET_USB_DIAGNOSTICS
+        log_api_phase("JSON_DEPTH_LIMIT", endpoint);
+#endif
+        return NULL;
+    }
     response->bytes[response->length] = '\0';
     cJSON *root = cJSON_ParseWithLengthOpts(response->bytes, response->length + 1, NULL, true);
+    if (!root) {
+#ifdef ZENGADGET_USB_DIAGNOSTICS
+        log_api_phase("JSON_PARSE_FAILED", endpoint);
+#endif
+        return NULL;
+    }
     cJSON *data = cJSON_GetObjectItemCaseSensitive(root, "data");
     if (cJSON_IsObject(data) && !cJSON_IsFalse(cJSON_GetObjectItemCaseSensitive(root, "success"))) {
         data = cJSON_DetachItemViaPointer(root, data);
@@ -291,6 +452,9 @@ static cJSON *get_data(zenmux_session_t *session, const char *endpoint)
         data = NULL;
     }
     cJSON_Delete(root);
+#ifdef ZENGADGET_USB_DIAGNOSTICS
+    log_api_phase(data ? "PARSED" : "JSON_SCHEMA", endpoint);
+#endif
     return data;
 }
 
@@ -368,6 +532,9 @@ static void live_worker(void *context)
     char key[KEY_SIZE + 1] = {0};
     usb_serial_jtag_driver_config_t usb = USB_SERIAL_JTAG_DRIVER_CONFIG_DEFAULT();
     usb.rx_buffer_size = 1024;
+#ifdef ZENGADGET_USB_DIAGNOSTICS
+    usb.tx_buffer_size = 1024;
+#endif
     esp_err_t result = usb_serial_jtag_driver_install(&usb);
     if (result != ESP_OK) {
         ESP_LOGE(tag, "USB setup initialization failed: %s", esp_err_to_name(result));
@@ -398,6 +565,11 @@ static void live_worker(void *context)
         bool connected = connect_wifi();
         if (connected) serial_status("\nZG1 WIFI_OK\n");
         dashboard_live_status_t status = connected ? fetch_snapshot(key, &snapshot) : DASHBOARD_LIVE_ERROR;
+#ifdef ZENGADGET_USB_DIAGNOSTICS
+        char diagnostic[64];
+        snprintf(diagnostic, sizeof(diagnostic), "\nZGDIAG WORKER_STACK_MIN %u\n", (unsigned)uxTaskGetStackHighWaterMark(NULL));
+        write_diagnostic(diagnostic, pdMS_TO_TICKS(100));
+#endif
         ulTaskNotifyTake(pdTRUE, 0);
         if (status != DASHBOARD_LIVE_ERROR) {
             has_data = true;
