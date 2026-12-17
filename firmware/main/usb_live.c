@@ -190,6 +190,21 @@ static void log_heap(const char *phase, const char *endpoint, const multi_heap_i
     write_diagnostic(record, pdMS_TO_TICKS(100));
 }
 
+static void log_sync_baseline(unsigned round)
+{
+    if (!usb_serial_jtag_is_connected()) return;
+    unsigned wifi_up = (xEventGroupGetBits(link_events) & LINK_UP) != 0;
+    multi_heap_info_t internal = internal_heap();
+    multi_heap_info_t psram;
+    heap_caps_get_info(&psram, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    char record[176];
+    snprintf(record, sizeof(record), "\nZGDIAG SYNC_BASELINE round=%u wifi_up=%u internal_free=%zu "
+             "internal_largest=%zu psram_free=%zu psram_largest=%zu\n",
+             round, wifi_up, internal.total_free_bytes, internal.largest_free_block,
+             psram.total_free_bytes, psram.largest_free_block);
+    write_diagnostic(record, 0);
+}
+
 static void log_transport_failure(esp_http_client_handle_t client, const char *endpoint, esp_err_t result)
 {
     int socket_errno = esp_http_client_get_errno(client);
@@ -596,8 +611,14 @@ static void live_worker(void *context)
         return;
     }
     bool has_data = false;
+#ifdef ZENGADGET_USB_DIAGNOSTICS
+    unsigned round = 0;
+#endif
     for (;;) {
         TickType_t start = xTaskGetTickCount();
+#ifdef ZENGADGET_USB_DIAGNOSTICS
+        log_sync_baseline(++round);
+#endif
         publish(DASHBOARD_LIVE_REFRESHING, NULL);
         dashboard_snapshot_t snapshot = {0};
         bool connected = connect_wifi();

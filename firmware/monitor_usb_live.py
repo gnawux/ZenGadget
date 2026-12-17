@@ -32,6 +32,10 @@ TRANSPORT = re.compile(
 HEAP = re.compile(
     rb"ZGDIAG HEAP (?:AFTER_HTTP|WITH_TREE|AFTER_FREE) " + ENDPOINT + rb" free=[0-9]+ largest=[0-9]+"
 )
+SYNC_BASELINE = re.compile(
+    rb"ZGDIAG SYNC_BASELINE round=[0-9]+ wifi_up=[01] internal_free=[0-9]+ internal_largest=[0-9]+"
+    rb" psram_free=[0-9]+ psram_largest=[0-9]+"
+)
 LOCAL_PHASE = re.compile(rb"ZGDIAG (?:SNAPSHOT_PUBLISH|UI_APPLY_BEGIN|UI_APPLY_DONE|WORKER_STACK_MIN [0-9]+)")
 WRITE_DROPPED = re.compile(rb"ZGDIAG WRITE_DROPPED$")
 PANIC = re.compile(
@@ -76,7 +80,7 @@ def capture(port, output):
                 panic = PANIC.search(line)
                 match = (status or panic or PHASE.fullmatch(line) or RESPONSE.fullmatch(line)
                          or SHAPE.fullmatch(line) or TRANSPORT.fullmatch(line) or HEAP.fullmatch(line)
-                         or LOCAL_PHASE.fullmatch(line) or WRITE_DROPPED.search(line))
+                         or SYNC_BASELINE.fullmatch(line) or LOCAL_PHASE.fullmatch(line) or WRITE_DROPPED.search(line))
                 if match:
                     entry = f"{datetime.now().astimezone().isoformat(timespec='seconds')} {match.group().decode('ascii')}"
                     print(entry, file=output, flush=True)
