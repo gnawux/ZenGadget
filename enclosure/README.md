@@ -18,9 +18,16 @@
 
 线径暂按 4 mm，槽宽 5.2 mm，每侧留 0.6 mm。槽口未做倒扣，只有导向作用。实测后可在脚本中调整 cable_radius 和 clearance，并按线缆刚度核对转弯处和护套长度。
 
-## 切片与网格检查
+## 按打印机和切片工具选择指南
 
-使用 ELEGOO Neptune 4 Pro 打印时，参见 [Cura 切片指南与树状支撑预览](cura-neptune-4-pro.md)。
+两份指南都使用 [stand.stl](stand.stl)，按 0.4 mm 喷嘴、1.75 mm PLA+、0.2 mm 层高和 25% 填充编写。角度列均指触发支撑的悬垂角。
+
+| 打印机 | 切片指南 | 支撑方案 | 角度设置 | 验证进度 |
+| --- | --- | --- | --- | --- |
+| ELEGOO Neptune 4 Pro | [UltiMaker Cura](cura-neptune-4-pro.md) | 树状，仅从平台生成 | 相对竖直方向 50° | 通用 CuraEngine 5.14.1 已试切，含路径预览 |
+| ELEGOO Neptune 4 Pro | [OrcaSlicer](orcaslicer-neptune-4-pro.md) | 有机树状，仅从平台生成 | 相对水平面 40° | 已核对 v2.5.4 机型及工艺预设，待试切 |
+
+## 切片与网格检查
 
 用 [stand.stl](stand.stl) 试切片，按毫米、100% 比例导入，六脚朝下。宽、深、高应为 **123.56 × 107.88 × 167.77 mm**。Blender 场景单位为毫米，主体缩放为 (1, 1, 1)。STL 只含支架，贴合弧、眼睛与主体已合并。用 Blender 再次导出时只选主体，关闭 Scene Unit，以模型坐标直接写入毫米数值。
 
