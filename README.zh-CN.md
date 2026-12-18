@@ -17,6 +17,12 @@ ZenGadget 是一个 ESP32 桌面小摆件原型，用来一眼看清 [ZenMux](ht
 
 2.8 吋 LCD 默认使用白天主题：淡蓝天空、深蓝海水和珊瑚粉小章鱼。1.75 吋 AMOLED 保留深色主题。两款的额度页都将 ZenMux 图标放在双行标题左侧，满水时也不会盖住标题。可以在[桌面模拟器](firmware/README.md#desktop-simulator)里用模拟数据预览两种配色。
 
+## 2.8 吋 LCD 的 3D 打印支架
+
+![黑眼睛版 ZenMux 章鱼支架效果图，含装机正面、背面和空架](enclosure/concept.jpg)
+
+ZenMux 小章鱼用六只触手着地，两只触手举起圆屏。USB-C 数据线沿触手背面的导线槽引到支架后方。立体眼睛可用单色 PLA+ 一体打印。[模型与设计说明](enclosure/README.md)
+
 ## 想显示什么
 
 - 当前订阅窗口的剩余额度和重置倒计时，以及按量付费（PayGo）余额。
@@ -44,4 +50,4 @@ ZenGadget 是一个 ESP32 桌面小摆件原型，用来一眼看清 [ZenMux](ht
 ## 接下来
 
 1. 继续验证[联网仪表盘](firmware/README.md#live-zenmux-aquarium-over-wi-fi)的账单日费用和持续每分钟刷新；[桌面模拟器](firmware/README.md#desktop-simulator)支持手动刷新。
-2. 测试 2.8C 长时间桌面运行，以及 1.75C 的充电、续航和休眠唤醒。量好两块板的尺寸后再做底座或外壳。
+2. 测试 2.8C 长时间桌面运行，以及 1.75C 的充电、续航和休眠唤醒。实测 2.8C 以确认支架贴合，量好 1.75C 的尺寸后再设计外壳。

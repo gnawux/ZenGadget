@@ -17,6 +17,12 @@ See the [round-screen design sketches](docs/round-screen-concept.md) for the ori
 
 The 2.8-inch LCD defaults to a daylight theme with a pale blue sky, deeper blue water, and a coral-pink octopus. The 1.75-inch AMOLED keeps the dark theme. Both put the ZenMux logo to the left of the two-line quota heading, above the highest waterline. Try either look with mock data in the [desktop simulator](firmware/README.md#desktop-simulator).
 
+## 3D-Printed Stand for the 2.8-Inch LCD
+
+![Concept render of the ZenMux octopus stand with black eyes, shown from the front and rear and with the LCD removed](enclosure/concept.jpg)
+
+The ZenMux octopus holds the LCD above its six feet. A channel behind one arm guides the USB-C cable toward the back of the stand. The raised eyes are modeled for single-color PLA+ printing. [Model and design notes](enclosure/README.md)
+
 ## What It Might Show
 
 - Remaining quota and time until reset for the current subscription window, plus the pay-as-you-go (PayGo) balance.
@@ -44,4 +50,4 @@ The live dashboard has been tested on both boards. The 1.75C fetched quota over 
 ## Next Steps
 
 1. Continue testing the [live dashboard](firmware/README.md#live-zenmux-aquarium-over-wi-fi) for billing-day charges and sustained minute-by-minute refresh. The [desktop simulator](firmware/README.md#desktop-simulator) supports manual refresh.
-2. Check the 2.8C during extended desktop use, and check 1.75C charging, runtime, and sleep/wake. Measure both boards before designing a stand or enclosure.
+2. Check the 2.8C during extended desktop use, and check 1.75C charging, runtime, and sleep/wake. Measure the 2.8C to verify the stand fit and the 1.75C before designing its enclosure.
