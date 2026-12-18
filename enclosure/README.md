@@ -25,7 +25,7 @@
 | 打印机 | 切片指南 | 支撑方案 | 角度设置 | 验证进度 |
 | --- | --- | --- | --- | --- |
 | ELEGOO Neptune 4 Pro | [UltiMaker Cura](cura-neptune-4-pro.md) | 树状，仅从平台生成 | 相对竖直方向 50° | 通用 CuraEngine 5.14.1 已试切，含路径预览 |
-| ELEGOO Neptune 4 Pro | [OrcaSlicer](orcaslicer-neptune-4-pro.md) | 有机树状，仅从平台生成 | 相对水平面 40° | 已核对 v2.5.4 机型及工艺预设，待试切 |
+| ELEGOO Neptune 4 Pro | [OrcaSlicer](orcaslicer-neptune-4-pro.md) | Tree Strong，仅从平台生成 | 相对水平面 40° | v2.5.4 已用 Neptune 4 Pro 预设试切，含路径预览 |
 
 ## 切片与网格检查
 
