@@ -217,7 +217,35 @@ mesh.from_pydata(verts,[],faces)
 pad=b.data.objects.new('Adhesive land • provisional',mesh)
 scene.collection.objects.link(pad)
 mesh.materials.append(pink)
-stand.append(pad)
+# Merge the mounting surface before exporting the single-material stand.
+mesh.flip_normals()
+mesh.update()
+select([body])
+join=body.modifiers.new('Fuse contact arc','BOOLEAN')
+join.operation='UNION'
+join.object=pad
+b.ops.object.modifier_apply(modifier=join.name)
+b.data.objects.remove(pad,do_unlink=True)
+b.ops.object.transform_apply(location=True,rotation=True,scale=True)
+
+# At the two ends of the groove, triangulation folds tiny slivers back
+# over the opening. Relax only the vertices next to those transitions.
+import bmesh
+bm=bmesh.new()
+bm.from_mesh(body.data)
+bmesh.ops.triangulate(bm,faces=list(bm.faces))
+for point in [(31.58,17.29,36.44),(43.115,4.47,72.41)]:
+    center_point=Vector(point)
+    nearby=[v for v in bm.verts if (v.co-center_point).length < .18]
+    for _ in range(3):
+        bmesh.ops.smooth_vert(bm,verts=nearby,factor=.45,use_axis_x=True,use_axis_y=True,use_axis_z=True)
+assert all(e.is_manifold and e.is_contiguous for e in bm.edges)
+assert bm.calc_volume(signed=True)>0
+bm.to_mesh(body.data)
+bm.free()
+body.data.update()
+b.ops.wm.stl_export(filepath=str(out/'stand.stl'),export_selected_objects=True,use_scene_unit=False)
+
 
 def block(at,size,mat,angle=0,edge=.5):
     b.ops.mesh.primitive_cube_add(size=1,location=screen(*at))
