@@ -292,7 +292,7 @@ font='/System/Library/Fonts/Supplemental/Arial Bold.ttf'
 def label(x,y,msg,size,color):
     draw.text((x,y),msg,font=ImageFont.truetype(font,size),fill=color,anchor='mm')
 def mark(x,y,size,color):
-    mask=Image.open(out.parent/'resources/ZenMux brand/PNG/logo_light.png').getchannel('A').resize((size,size))
+    mask=Image.open(out.parents[1]/'resources/ZenMux brand/PNG/logo_light.png').getchannel('A').resize((size,size))
     im.paste(color,(x-size//2,y-size//2,x+size//2,y+size//2),mask)
 mark(277,126,88,'#133359')
 label(450,126,'5-HOUR QUOTA',32,'#133359')

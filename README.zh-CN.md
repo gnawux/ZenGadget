@@ -19,9 +19,9 @@ ZenGadget 是一个 ESP32 桌面小摆件原型，用来一眼看清 [ZenMux](ht
 
 ## 2.8 吋 LCD 的 3D 打印支架
 
-![黑眼睛版 ZenMux 章鱼支架效果图，含装机正面、背面和空架](enclosure/concept.jpg)
+![黑眼睛版 ZenMux 章鱼支架效果图，含装机正面、背面和空架](enclosure/esp32-s3-touch-lcd-2.8c-zenmux-octopus-stand/concept.jpg)
 
-ZenMux 小章鱼用六只触手着地，两只触手举起圆屏。USB-C 数据线沿触手背面的导线槽引到支架后方。立体眼睛可用单色 PLA+ 一体打印。[模型与设计说明](enclosure/README.md)
+ZenMux 小章鱼用六只触手着地，两只触手举起圆屏。USB-C 数据线沿触手背面的导线槽引到支架后方。立体眼睛可用单色 PLA+ 一体打印。[模型与设计说明](enclosure/esp32-s3-touch-lcd-2.8c-zenmux-octopus-stand/README.md)
 
 ## 想显示什么
 
@@ -36,7 +36,7 @@ ZenMux 小章鱼用六只触手着地，两只触手举起圆屏。USB-C 数据�
 | 目录 | 用途 |
 | --- | --- |
 | `hardware/` | ESP32 和外围硬件的选型、采购清单、接线与原型记录 |
-| `enclosure/` | 3D 打印外壳的尺寸、模型和打印文件 |
+| [`enclosure/`](enclosure/README.md) | 支架与外壳索引、模型及切片指南 |
 | [`firmware/`](firmware/README.md) | ESP32 固件、桌面模拟器和配置说明 |
 | `docs/` | 需求、设计决策和跨模块说明 |
 

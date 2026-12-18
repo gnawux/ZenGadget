@@ -19,9 +19,9 @@ The 2.8-inch LCD defaults to a daylight theme with a pale blue sky, deeper blue 
 
 ## 3D-Printed Stand for the 2.8-Inch LCD
 
-![Concept render of the ZenMux octopus stand with black eyes, shown from the front and rear and with the LCD removed](enclosure/concept.jpg)
+![Concept render of the ZenMux octopus stand with black eyes, shown from the front and rear and with the LCD removed](enclosure/esp32-s3-touch-lcd-2.8c-zenmux-octopus-stand/concept.jpg)
 
-The ZenMux octopus holds the LCD above its six feet. A channel behind one arm guides the USB-C cable toward the back of the stand. The raised eyes are modeled for single-color PLA+ printing. [Model and design notes](enclosure/README.md)
+The ZenMux octopus holds the LCD above its six feet. A channel behind one arm guides the USB-C cable toward the back of the stand. The raised eyes are modeled for single-color PLA+ printing. [Model and design notes](enclosure/esp32-s3-touch-lcd-2.8c-zenmux-octopus-stand/README.md)
 
 ## What It Might Show
 
@@ -36,7 +36,7 @@ These are candidate features. The first release scope and data availability are 
 | Directory | Purpose |
 | --- | --- |
 | `hardware/` | ESP32 and peripheral selection, shopping list, wiring, and prototype notes |
-| `enclosure/` | Dimensions, models, and print files for the 3D-printed enclosure |
+| [`enclosure/`](enclosure/README.md) | Stand and enclosure catalog, models, and slicing guides |
 | [`firmware/`](firmware/README.md) | ESP32 firmware, desktop simulator, and setup instructions |
 | `docs/` | Requirements, design decisions, and notes that span multiple parts of the project |
 
