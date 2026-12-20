@@ -43,12 +43,12 @@ These are candidate features. The first release scope and data availability are 
 ## Supported Hardware
 
 - **Waveshare ESP32-S3-Touch-LCD-2.8C (SKU 29086):** 480 × 480 round LCD for desk use.
-- **Waveshare ESP32-S3-Touch-AMOLED-1.75C (SKU 33691):** 466 × 466 round AMOLED with an included battery for portable use.
+- **Waveshare ESP32-S3-Touch-AMOLED-1.75C (SKU 33691)** includes a battery and a 466 × 466 round AMOLED. The firmware offers opt-in rotation in 30° steps.
 - **Waveshare ESP32-S3-Touch-AMOLED-1.75-B (SKU 31262):** 466 × 466 round AMOLED with a protective case and a separate firmware profile.
 - **Waveshare ESP32-S3-Touch-AMOLED-1.8 V2:** 368 × 448 portrait AMOLED with a battery meter beside the title and automatic 180° rotation.
 - **Waveshare ESP32-S3-Touch-AMOLED-2.16:** 480 × 480 square AMOLED with a dark layout, a battery meter beside the title, and four-way rotation.
 
-The live dashboard has synced on all five boards. The 2.16 passed an on-device four-way rotation and touch check, then saved its encrypted configuration and synced with ZenMux. The 1.8 V2 also corrected its orientation after an upside-down boot. See [board specs and acceptance tests](hardware/supported-boards.md) and the [prototype parts list](hardware/prototype-bom.md).
+The live dashboard has synced on all five boards. The 2.16 passed an on-device four-way rotation and touch check, then saved its encrypted configuration and synced with ZenMux. The 1.8 V2 also corrected its orientation after an upside-down boot. See the [hardware comparison](hardware/board-comparison.md), [acceptance checklist](hardware/supported-boards.md), and [prototype parts list](hardware/prototype-bom.md).
 
 ## Next Steps
 

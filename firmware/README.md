@@ -50,7 +50,7 @@ idf.py -B "build/$board-live" \
   -D "ZENGADGET_BOARD=$board" -D ZENGADGET_USB_LIVE=ON build
 ```
 
-Use a full `flash` when switching between offline and live profiles, or when first installing the encrypted-storage profile: their partition tables differ. For subsequent updates with the same partition table and HMAC key slot, use `app-flash` to leave the saved configuration intact. Close any serial monitor, connect the board directly over USB, and wait for `USB SETUP`. In an interactive terminal that already exports `ZENMUX_PLATFORM_KEY`, run from `firmware/` (use your actual USB port):
+Use a full `flash` when installing a profile that changes the board's partition table, including the initial encrypted-storage install. When the partition table already on the board matches the new build and the HMAC key slot is the same, use `app-flash` to preserve the saved configuration. For initial USB setup, connect the board directly over USB and wait for `USB SETUP`. Close any serial monitor before using the physical port. In an interactive terminal that already exports `ZENMUX_PLATFORM_KEY`, run from `firmware/` with the board's USB port:
 
 ```sh
 python provision_usb_live.py /dev/cu.usbmodem2101
@@ -77,6 +77,8 @@ On the square 2.16, the whole dashboard and touch can rotate to 0°, 90°, 180°
 
 For a rotation diagnostic build on either board, add `-D ZENGADGET_ROTATION_DIAGNOSTICS=ON` to log the measured acceleration and orientation decision about once per second. The default logs only orientation changes.
 
+On the round 1.75C, `-D ZENGADGET_ROUND_AUTO_ROTATION=ON` is an experimental option. The dashboard snaps to 12 clock positions, one every 30°. Hold the board at a steady angle for about 0.6 seconds. The tilt must pass the midpoint between adjacent positions by another 3° before the display switches. Keeping the board nearly flat or touching the screen holds the current orientation. LVGL draws into a logical framebuffer in PSRAM. The display driver rotates the updated region for the panel and maps touch back to the logical coordinates. The standard 1.75C profile leaves this experiment disabled. Adding `-D ZENGADGET_ROTATION_DIAGNOSTICS=ON` logs LVGL refresh timings for the experiment.
+
 ### Remember live configuration (opt-in)
 
 For any supported board, use a **fresh build directory and SDKCONFIG**. Add `-D ZENGADGET_REMEMBER_CONFIG=ON` and `-D ZENGADGET_HMAC_KEY_ID=0` to the live build command, replacing `0` with an eFuse key slot (0–5) you have verified is unused on that specific board.
@@ -87,7 +89,18 @@ Use a full `flash` for the initial install so the dedicated `live_cfg` partition
 2. Run `python provision_usb_live.py --remember PORT`. Enter the credentials as usual. The board saves the new profile only after joining Wi-Fi and validating the subscription quota over HTTPS. Wait for the script to confirm the encrypted save. Failed validation leaves the previous profile intact.
 3. Cold boot the board without USB. It automatically loads the saved profile, connects to Wi-Fi, and uses SNTP (`pool.ntp.org`, UDP 123) when the clock is unset. If it cannot establish a usable time, it retries without sending credentials to the API. HTTPS certificate and hostname checks remain enabled.
 
-To change credentials, hold the status label at the top of any page until the board restarts into `USB SETUP`, then rerun `--remember`. A normal reboot returns to the last saved profile. To remove it, enter the same setup mode and run `python provision_usb_live.py --forget PORT`. It erases the whole configuration partition but does not undo the eFuse programming. If opening the USB port itself resets the board, start the [diagnostic relay](#opt-in-live-crash-capture) first, then hold the status label and use the relay port. The plain provisioning command still works as a RAM-only session and does not replace a saved profile.
+#### Change the saved Wi-Fi network
+
+1. Keep the board connected by USB. On the 1.75C tested here, opening the physical serial port could reboot the board and exit setup. On that board, or if you see the same behavior on another board, start the relay from `firmware/` before touching the screen. Substitute your physical port for the example below.
+
+   ```sh
+   python monitor_usb_live.py /dev/cu.usbmodem2101 "build/usb-setup-$(date +%Y%m%d-%H%M%S).log"
+   ```
+
+2. Long-press the status text at the top of any page, including `OFFLINE: RETRY`, until the board restarts and displays `USB SETUP`.
+3. In another interactive terminal with `ZENMUX_PLATFORM_KEY` exported, run `python provision_usb_live.py --remember PORT`. For `PORT`, use the `Provisioning relay` path printed in step 1 if you started the relay. Otherwise use the physical USB port. Enter the new 2.4 GHz Wi-Fi name and password and wait for `Configuration saved in encrypted storage`.
+
+If the relay is open, keep it running through setup and use its printed path for every retry. To remove the saved profile, enter the same setup mode and run `python provision_usb_live.py --forget PORT`. This erases the configuration partition and leaves the eFuse key programmed.
 
 The password, SSID and API Key are encrypted together in NVS using keys derived from the protected eFuse HMAC key. They never go in source files, build images, or diagnostic logs. This protects against reading the external flash alone; it does not protect against someone who can run modified firmware or inspect live memory through an open debug interface.
 

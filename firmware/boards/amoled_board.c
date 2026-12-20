@@ -5,6 +5,10 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
+#ifdef ZENGADGET_ROUND_AUTO_ROTATION
+#include "round_display.h"
+#endif
+
 #if defined(ZENGADGET_AMOLED_1_8_V2) || defined(ZENGADGET_AMOLED_2_16)
 #define ZENGADGET_AMOLED_QSPI_PORT
 #include "amoled_qspi.h"
@@ -45,6 +49,9 @@ void board_show_dashboard(void (*create)(lv_display_t *))
 #ifdef ZENGADGET_AMOLED_QSPI_PORT
     lv_indev_t *touch = NULL;
     lv_display_t *display = board_start_qspi_display(&touch);
+#elif defined(ZENGADGET_ROUND_AUTO_ROTATION)
+    lv_indev_t *touch = NULL;
+    lv_display_t *display = board_start_round_display(&touch);
 #else
     lv_display_t *display = bsp_display_start();
 #endif
@@ -55,6 +62,8 @@ void board_show_dashboard(void (*create)(lv_display_t *))
     ESP_ERROR_CHECK(bsp_display_brightness_set(35));
 #ifdef ZENGADGET_AMOLED_QSPI_PORT
     board_start_auto_rotation(touch);
+#elif defined(ZENGADGET_ROUND_AUTO_ROTATION)
+    board_start_round_auto_rotation(touch);
 #endif
 }
 

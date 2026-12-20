@@ -119,6 +119,10 @@ static void paint_water(bool surface_only)
 
     for (int32_t row = first; row <= last; ++row) {
         uint16_t *dest = lv_draw_buf_goto_xy(tank.water_buffer, 0, row);
+        if (row < top) {
+            for (int32_t column = 0; column < tank.diameter; ++column) dest[column] = dry;
+            continue;
+        }
         float offset = row + .5f - mid;
         float outer = tank.rectangular ? mid + 1 : sqrtf((mid + .5f) * (mid + .5f) - offset * offset);
         float inner = tank.rectangular ? outer : sqrtf(fmaxf(0, (mid - .5f) * (mid - .5f) - offset * offset));
@@ -126,9 +130,16 @@ static void paint_water(bool surface_only)
         lv_color_t water = lv_color_mix(deep, shallow, (uint8_t)(255 * depth));
         uint16_t wet = lv_color_to_u16(water);
         bool wave_band = row >= top && row <= bottom;
+        int32_t wet_start = tank.rectangular ? 0 : (int32_t)floorf(mid - .5f - inner) + 1;
+        int32_t wet_end = tank.diameter - wet_start;
         for (int32_t column = 0; column < tank.diameter; ++column) {
+            if (!wave_band && column == wet_start && wet_start < wet_end) {
+                for (; column < wet_end; ++column) dest[column] = wet;
+                --column;
+                continue;
+            }
             float side = fabsf(column + .5f - mid);
-            if (row < top || side >= outer) {
+            if (side >= outer) {
                 dest[column] = dry;
             } else if (!wave_band && side < inner) {
                 dest[column] = wet;

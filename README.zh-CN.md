@@ -43,12 +43,12 @@ ZenMux 小章鱼用六只触手着地，两只触手举起圆屏。USB-C 数据�
 ## 支持硬件
 
 - **微雪 ESP32-S3-Touch-LCD-2.8C（SKU 29086）**：480 × 480 圆形触摸 LCD，桌面常驻。
-- **微雪 ESP32-S3-Touch-AMOLED-1.75C（SKU 33691）**：466 × 466 圆形触摸 AMOLED，含电池，便携使用。
+- **微雪 ESP32-S3-Touch-AMOLED-1.75C（SKU 33691）** 配有 466 × 466 圆形触摸 AMOLED 和电池，可选启用每 30° 一档的自动旋转。
 - **微雪 ESP32-S3-Touch-AMOLED-1.75-B（SKU 31262）**：466 × 466 圆形触摸 AMOLED，带保护壳，使用独立固件配置。
 - **微雪 ESP32-S3-Touch-AMOLED-1.8 V2**：368 × 448 竖屏 AMOLED，电量条在标题右侧，支持自动 180° 翻转。
 - **微雪 ESP32-S3-Touch-AMOLED-2.16**：480 × 480 方形 AMOLED，暗色布局，电量条在标题右侧，支持四向旋转。
 
-五块板都已完成真实数据同步。2.16 已通过四向旋转和触摸实机测试，也已加密保存配置并同步 ZenMux。1.8 V2 已确认倒置开机能自动纠正显示方向。参见[板卡规格与验收清单](hardware/supported-boards.md)和[首版采购清单](hardware/prototype-bom.md)（英文）。
+五块板都已完成真实数据同步。2.16 已通过四向旋转和触摸实机测试，也已加密保存配置并同步 ZenMux。1.8 V2 已确认倒置开机能自动纠正显示方向。参见[板卡特性对比](hardware/board-comparison.md)、[板卡验收清单](hardware/supported-boards.md)和[首版采购清单](hardware/prototype-bom.md)（英文）。
 
 ## 接下来
 
