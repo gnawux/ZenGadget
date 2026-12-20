@@ -44,8 +44,9 @@ ZenMux 小章鱼用六只触手着地，两只触手举起圆屏。USB-C 数据�
 
 - **微雪 ESP32-S3-Touch-LCD-2.8C（SKU 29086）**：480 × 480 圆形触摸 LCD，桌面常驻。
 - **微雪 ESP32-S3-Touch-AMOLED-1.75C（SKU 33691）**：466 × 466 圆形触摸 AMOLED，含电池，便携使用。
+- **微雪 ESP32-S3-Touch-AMOLED-1.75-B（SKU 31262）**：466 × 466 圆形触摸 AMOLED，带保护壳，使用独立固件配置。
 
-两款板都已上板测试联网仪表盘。1.75C 通过手机热点读到了真实额度；2.8C 在显示优化后完成了一轮同步，未见画面抖动。参见[板卡规格与验收清单](hardware/supported-boards.md)和[首版采购清单](hardware/prototype-bom.md)（英文）。
+三块板都已完成真实数据同步；1.75-B 也已验证首次加密保存配置。参见[板卡规格与验收清单](hardware/supported-boards.md)和[首版采购清单](hardware/prototype-bom.md)（英文）。
 
 ## 接下来
 

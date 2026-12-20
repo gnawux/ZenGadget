@@ -1,6 +1,6 @@
 #include "board.h"
 
-#include "bsp/esp32_s3_touch_amoled_1_75c.h"
+#include "bsp/esp-bsp.h"
 #include "driver/i2c_master.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"

@@ -60,12 +60,13 @@ int main(int argc, char **argv)
             live = true;
         } else if (!selected_board && strcmp(argv[index], "lcd-2.8c") == 0) {
             selected_board = true;
-        } else if (!selected_board && strcmp(argv[index], "amoled-1.75c") == 0) {
+        } else if (!selected_board && (strcmp(argv[index], "amoled-1.75c") == 0 ||
+                                      strcmp(argv[index], "amoled-1.75b") == 0)) {
             diameter = 466;
             title = "ZenGadget | 1.75C AMOLED (466 x 466)";
             selected_board = true;
         } else {
-            fprintf(stderr, "Usage: %s [lcd-2.8c|amoled-1.75c] [--live]\n", argv[0]);
+            fprintf(stderr, "Usage: %s [lcd-2.8c|amoled-1.75c|amoled-1.75b] [--live]\n", argv[0]);
             return EXIT_FAILURE;
         }
     }

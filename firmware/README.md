@@ -10,13 +10,13 @@ The offline dashboard uses one LVGL 9.5.0 UI for both round displays. It has no 
 
 The dashboard starts on Quota. Swipe left or right between the three pages; it does not auto-advance or wrap. Tap the `MOCK` label on any page to cycle through normal, low weekly quota, window not started, stale, nearly empty, and missing data. Stale values remain visible and marked, but their countdown is hidden.
 
-The 2.8C LCD defaults to the Day palette: pale blue sky, navy text, deeper ocean-blue water, and a coral-pink octopus. The 1.75C AMOLED keeps the dark palette. Both palettes apply in offline and live modes. The aquarium keeps the two-line quota title and ZenMux logo above the water even at full quota.
+The 2.8C LCD defaults to the Day palette: pale blue sky, navy text, deeper ocean-blue water, and a coral-pink octopus. Both AMOLED boards use the dark palette. Both palettes apply in offline and live modes. The aquarium keeps the two-line quota title and ZenMux logo above the water even at full quota.
 
 All three pages pair a two-line heading with the ZenMux mark on its left. The mark is embedded from [`logo_dark.png`](../resources/ZenMux%20brand/PNG/logo_dark.png) as an 88 × 88 LVGL A4 image and tinted to match the heading in each palette.
 
 ## Desktop Simulator
 
-Build either firmware profile once to download LVGL. Then, from the repository root with a native C compiler, CMake, SDL2, libcurl, and json-c installed:
+Build any firmware profile once to download LVGL. Then, from the repository root with a native C compiler, CMake, SDL2, libcurl, and json-c installed:
 
 ```sh
 cmake -S firmware/simulator -B firmware/build/simulator
@@ -24,7 +24,7 @@ cmake --build firmware/build/simulator --parallel
 open -n firmware/build/simulator/zengadget_simulator.app --args lcd-2.8c
 ```
 
-Use `amoled-1.75c` for the 466 × 466 layout. On systems without macOS app bundles, run the `zengadget_simulator` executable with the same argument. Drag the mouse horizontally to swipe, and click `MOCK` to change the scenario. This runs the same dashboard code natively, not the ESP32 firmware image, so it does not validate the board's display or touch drivers.
+Use `amoled-1.75c` or `amoled-1.75b` for the 466 × 466 layout. On systems without macOS app bundles, run the `zengadget_simulator` executable with the same argument. Drag the mouse horizontally to swipe, and click `MOCK` to change the scenario. This runs the same dashboard code natively, not the ESP32 firmware image, so it does not validate the board's display or touch drivers.
 
 ### Live ZenMux data (desktop only)
 
@@ -44,7 +44,7 @@ From the repository root, build the opt-in profile with ESP-IDF v5.5.6 active:
 
 ```sh
 cd firmware
-board=lcd-2.8c  # or amoled-1.75c
+board=lcd-2.8c  # or amoled-1.75c or amoled-1.75b
 idf.py -B "build/$board-live" \
   -D "SDKCONFIG=$PWD/build/$board-live/sdkconfig" \
   -D "ZENGADGET_BOARD=$board" -D ZENGADGET_USB_LIVE=ON build
@@ -67,11 +67,11 @@ The board refreshes all three pages immediately and then once per minute. The Qu
 
 The live firmware sets cJSON's allocator before starting the network worker. Response trees use PSRAM without falling back to internal RAM, leaving internal memory available for Wi-Fi. If a tree cannot be allocated, that response is treated as a failed read.
 
-On the 1.75C AMOLED, the right edge shows the battery percentage from the onboard AXP2101 on all three pages, including offline mode. The meter turns red at 20% or below, and a lightning bolt means the battery is actively charging. The meter is hidden when no battery reading is available. The 2.8C layout is unchanged.
+On the 1.75C and 1.75-B AMOLED boards, the right edge shows the battery percentage from the onboard AXP2101 on all three pages, including offline mode. The meter turns red at 20% or below, and a lightning bolt means the battery is actively charging. The meter is hidden when no battery reading is available, including when no battery is installed. The 2.8C layout is unchanged.
 
 ### Remember live configuration (opt-in)
 
-For either board, use a **fresh build directory and SDKCONFIG**. Add `-D ZENGADGET_REMEMBER_CONFIG=ON` and `-D ZENGADGET_HMAC_KEY_ID=0` to the live build command, replacing `0` with an eFuse key slot (0–5) you have verified is unused on that specific board.
+For any supported board, use a **fresh build directory and SDKCONFIG**. Add `-D ZENGADGET_REMEMBER_CONFIG=ON` and `-D ZENGADGET_HMAC_KEY_ID=0` to the live build command, replacing `0` with an eFuse key slot (0–5) you have verified is unused on that specific board.
 
 Use a full `flash` for the initial install so the dedicated `live_cfg` partition is present. Keep the same slot number when updating the firmware. The listed slot is for a device-generated HMAC key, not the ZenMux API Key.
 
@@ -107,7 +107,7 @@ Use ESP-IDF **v5.5.6**. From the repository root, with that environment active:
 
 ```sh
 cd firmware
-board=lcd-2.8c  # or amoled-1.75c
+board=lcd-2.8c  # or amoled-1.75c or amoled-1.75b
 idf.py -B "build/$board" \
   -D "SDKCONFIG=$PWD/build/$board/sdkconfig" \
   -D "ZENGADGET_BOARD=$board" reconfigure build
@@ -117,12 +117,15 @@ idf.py -B "build/$board" \
 | --- | --- | --- | --- |
 | `lcd-2.8c` | Waveshare ESP32-S3-Touch-LCD-2.8C | `esp32s3` | 16 MB |
 | `amoled-1.75c` | Waveshare ESP32-S3-Touch-AMOLED-1.75C | `esp32s3` | 32 MB |
+| `amoled-1.75b` | Waveshare ESP32-S3-Touch-AMOLED-1.75-B | `esp32s3` | 16 MB |
+
+The 1.75-B and 1.75C images are not interchangeable: their display and touch reset pins differ, and they use separate Waveshare BSPs.
 
 Keep a separate build directory and generated `sdkconfig` for each profile. If you previously built the log-only baseline, move its generated `sdkconfig` aside once so the build can apply the new PSRAM and LVGL defaults. Build the profiles sequentially: their dependency locks are separate, but they share the `managed_components` download directory.
 
 The application image is `build/<profile>/zengadget.bin`. To flash and monitor, use the same profile and configuration arguments with `-p PORT reconfigure flash monitor`. Start with the [hardware checklist](../hardware/supported-boards.md#on-device-acceptance-checklist). Display output, touch alignment, and sustained operation still need physical validation.
 
-The 1.75C uses the Waveshare board support component. The 2.8C uses the ST7701 initialization values and RGB timings from the Waveshare example below, with Espressif's GT911 driver and LVGL adapter.
+The AMOLED boards share the display startup wrapper and AXP2101 monitor, with Waveshare BSP 3.0.1 for the 1.75C and 3.0.2 for the 1.75-B. The 2.8C uses the ST7701 initialization values and RGB timings from Waveshare, with Espressif's GT911 driver and LVGL adapter.
 
 ## Vendor demo baseline
 

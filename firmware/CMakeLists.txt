@@ -1,10 +1,12 @@
 cmake_minimum_required(VERSION 3.16)
 
 set(ZENGADGET_BOARD "" CACHE STRING "ZenGadget board profile")
-set_property(CACHE ZENGADGET_BOARD PROPERTY STRINGS lcd-2.8c amoled-1.75c)
+set(zengadget_boards lcd-2.8c amoled-1.75c amoled-1.75b)
+set_property(CACHE ZENGADGET_BOARD PROPERTY STRINGS ${zengadget_boards})
 
-if(NOT ZENGADGET_BOARD STREQUAL "lcd-2.8c" AND NOT ZENGADGET_BOARD STREQUAL "amoled-1.75c")
-    message(FATAL_ERROR "Set ZENGADGET_BOARD to lcd-2.8c or amoled-1.75c")
+if(NOT ZENGADGET_BOARD IN_LIST zengadget_boards)
+    list(JOIN zengadget_boards ", " supported_boards)
+    message(FATAL_ERROR "Set ZENGADGET_BOARD to one of: ${supported_boards}")
 endif()
 
 set(IDF_TARGET esp32s3)
