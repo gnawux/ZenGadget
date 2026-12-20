@@ -328,12 +328,12 @@ static lv_obj_t *drawing(lv_obj_t *page, int32_t size, lv_event_cb_t render)
     return object;
 }
 
-void quota_aquarium_create(lv_obj_t *page, lv_obj_t *pager, const quota_aquarium_palette_t *palette)
+void quota_aquarium_create(lv_obj_t *page, lv_obj_t *pager, const quota_aquarium_palette_t *palette, bool rectangular)
 {
     tank.palette = palette;
     tank.diameter = lv_display_get_horizontal_resolution(lv_obj_get_display(page));
     tank.height = lv_display_get_vertical_resolution(lv_obj_get_display(page));
-    tank.rectangular = tank.diameter != tank.height;
+    tank.rectangular = rectangular;
     tank.page = page;
     tank.pager = pager;
     tank.x = center;

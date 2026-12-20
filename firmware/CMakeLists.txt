@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 
 set(ZENGADGET_BOARD "" CACHE STRING "ZenGadget board profile")
-set(zengadget_boards lcd-2.8c amoled-1.75c amoled-1.75b amoled-1.8-v2)
+set(zengadget_boards lcd-2.8c amoled-1.75c amoled-1.75b amoled-1.8-v2 amoled-2.16)
 set_property(CACHE ZENGADGET_BOARD PROPERTY STRINGS ${zengadget_boards})
 
 if(NOT ZENGADGET_BOARD IN_LIST zengadget_boards)
@@ -13,6 +13,7 @@ set(IDF_TARGET esp32s3)
 set(SDKCONFIG_DEFAULTS "${CMAKE_CURRENT_LIST_DIR}/boards/common.defaults;${CMAKE_CURRENT_LIST_DIR}/boards/${ZENGADGET_BOARD}.defaults")
 option(ZENGADGET_USB_LIVE "Enable temporary USB provisioning for the live dashboard" OFF)
 option(ZENGADGET_USB_DIAGNOSTICS "Enable redacted USB live diagnostics" OFF)
+option(ZENGADGET_ROTATION_DIAGNOSTICS "Log AMOLED orientation samples" OFF)
 option(ZENGADGET_REMEMBER_CONFIG "Enable opt-in HMAC-encrypted live credentials" OFF)
 if(ZENGADGET_USB_DIAGNOSTICS AND NOT ZENGADGET_USB_LIVE)
     message(FATAL_ERROR "USB diagnostics require ZENGADGET_USB_LIVE")

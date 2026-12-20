@@ -5,9 +5,10 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
-#ifdef ZENGADGET_AMOLED_1_8_V2
-lv_display_t *board_start_portrait_display(lv_indev_t **touch);
-void board_start_auto_rotation(lv_indev_t *touch);
+#if defined(ZENGADGET_AMOLED_1_8_V2) || defined(ZENGADGET_AMOLED_2_16)
+#define ZENGADGET_AMOLED_QSPI_PORT
+#include "amoled_qspi.h"
+#include "esp_lvgl_port.h"
 #endif
 
 enum {
@@ -23,27 +24,36 @@ enum {
 
 static bool lock_display(uint32_t timeout_ms)
 {
-#ifdef ZENGADGET_AMOLED_1_8_V2
-    return bsp_display_lock(timeout_ms);
+#ifdef ZENGADGET_AMOLED_QSPI_PORT
+    return lvgl_port_lock(timeout_ms);
 #else
     return bsp_display_lock(timeout_ms) == ESP_OK;
 #endif
 }
 
+static void unlock_display(void)
+{
+#ifdef ZENGADGET_AMOLED_QSPI_PORT
+    lvgl_port_unlock();
+#else
+    bsp_display_unlock();
+#endif
+}
+
 void board_show_dashboard(void (*create)(lv_display_t *))
 {
-#ifdef ZENGADGET_AMOLED_1_8_V2
+#ifdef ZENGADGET_AMOLED_QSPI_PORT
     lv_indev_t *touch = NULL;
-    lv_display_t *display = board_start_portrait_display(&touch);
+    lv_display_t *display = board_start_qspi_display(&touch);
 #else
     lv_display_t *display = bsp_display_start();
 #endif
     ESP_ERROR_CHECK(display ? ESP_OK : ESP_FAIL);
     ESP_ERROR_CHECK(lock_display(UINT32_MAX) ? ESP_OK : ESP_FAIL);
     create(display);
-    bsp_display_unlock();
+    unlock_display();
     ESP_ERROR_CHECK(bsp_display_brightness_set(35));
-#ifdef ZENGADGET_AMOLED_1_8_V2
+#ifdef ZENGADGET_AMOLED_QSPI_PORT
     board_start_auto_rotation(touch);
 #endif
 }
@@ -94,7 +104,7 @@ void board_monitor_battery(void (*update)(int percent, bool charging))
             (percent != displayed_percent || charging != displayed_charging) &&
             lock_display(100)) {
             update(percent, charging);
-            bsp_display_unlock();
+            unlock_display();
             displayed_percent = percent;
             displayed_charging = charging;
         }

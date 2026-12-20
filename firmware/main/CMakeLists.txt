@@ -9,6 +9,9 @@ idf_component_register(SRCS ${sources} PRIV_REQUIRES log esp_system zengadget_bo
     esp_driver_usb_serial_jtag esp_event esp_http_client esp_netif esp_wifi json mbedtls
     efuse esp_partition nvs_flash nvs_sec_provider)
 target_compile_definitions(${COMPONENT_LIB} PRIVATE ZENGADGET_BOARD="${ZENGADGET_BOARD}")
+if(ZENGADGET_BOARD STREQUAL "amoled-2.16")
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE ZENGADGET_AMOLED_SQUARE=1)
+endif()
 if(ZENGADGET_USB_LIVE)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE ZENGADGET_USB_LIVE=1)
 endif()

@@ -1,7 +1,9 @@
+#include "amoled_qspi.h"
 #include "orientation.h"
 
 #include "bsp/esp-bsp.h"
 #include "esp_log.h"
+#include "esp_lvgl_port.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "qmi8658.h"
@@ -15,6 +17,12 @@ enum {
     IMU_CTRL1_I2C = 0x60,
 };
 static const char *const tag = "zengadget_rotation";
+
+#ifdef ZENGADGET_AMOLED_2_16
+static const orientation_mount_t mount = ORIENTATION_2_16;
+#else
+static const orientation_mount_t mount = ORIENTATION_1_8_V2;
+#endif
 
 static esp_err_t init_accelerometer(qmi8658_dev_t *imu)
 {
@@ -39,7 +47,7 @@ static void rotation_task(void *context)
 {
     lv_indev_t *touch = context;
     lv_display_t *display = lv_indev_get_display(touch);
-    orientation_t orientation = {0};
+    orientation_t orientation = {.candidate = -1};
     qmi8658_dev_t imu = {0};
     esp_err_t result = init_accelerometer(&imu);
     if (result != ESP_OK) {
@@ -49,7 +57,10 @@ static void rotation_task(void *context)
         return;
     }
 
-    bool displayed_inverted = false;
+    unsigned displayed_turns = 0;
+    const lv_display_rotation_t rotations[] = {
+        LV_DISPLAY_ROTATION_0, LV_DISPLAY_ROTATION_90, LV_DISPLAY_ROTATION_180, LV_DISPLAY_ROTATION_270,
+    };
 #ifdef ZENGADGET_ROTATION_DIAGNOSTICS
     unsigned sample = 0;
 #endif
@@ -67,21 +78,21 @@ static void rotation_task(void *context)
 #endif
             continue;
         }
-        bool inverted = orientation_sample(&orientation, x_mg / 1000.0f, y_mg / 1000.0f, z_mg / 1000.0f);
+        unsigned turns = orientation_sample(&orientation, mount, x_mg / 1000.0f, y_mg / 1000.0f, z_mg / 1000.0f);
 #ifdef ZENGADGET_ROTATION_DIAGNOSTICS
         if (log_sample) {
             ESP_LOGI(tag, "IMU x=%d y=%d z=%d mg candidate=%d consecutive=%u target=%u displayed=%u",
                      (int)x_mg, (int)y_mg, (int)z_mg, orientation.candidate,
-                     orientation.samples, inverted ? 180u : 0u, displayed_inverted ? 180u : 0u);
+                     orientation.samples, turns * 90, displayed_turns * 90);
         }
 #endif
-        if (inverted != displayed_inverted && bsp_display_lock(100)) {
+        if (turns != displayed_turns && orientation.samples == ORIENTATION_STABLE_SAMPLES && lvgl_port_lock(100)) {
             if (lv_indev_get_state(touch) != LV_INDEV_STATE_PRESSED) {
-                bsp_display_rotate(display, inverted ? LV_DISPLAY_ROTATION_180 : LV_DISPLAY_ROTATION_0);
-                displayed_inverted = inverted;
-                ESP_LOGI(tag, "Dashboard rotated to %u degrees", inverted ? 180u : 0u);
+                lv_display_set_rotation(display, rotations[turns]);
+                displayed_turns = turns;
+                ESP_LOGI(tag, "Dashboard rotated to %u degrees", turns * 90);
             }
-            bsp_display_unlock();
+            lvgl_port_unlock();
         }
     }
 }

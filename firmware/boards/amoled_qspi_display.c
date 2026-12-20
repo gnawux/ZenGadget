@@ -1,3 +1,5 @@
+#include "amoled_qspi.h"
+
 #include "bsp/esp-bsp.h"
 #include "bsp/touch.h"
 #include "esp_lvgl_port.h"
@@ -13,17 +15,25 @@ static void align_qspi_area(lv_event_t *event)
     area->y2 |= 1;
 }
 
-lv_display_t *board_start_portrait_display(lv_indev_t **touch)
+lv_display_t *board_start_qspi_display(lv_indev_t **touch)
 {
     const lvgl_port_cfg_t port_config = ESP_LVGL_PORT_INIT_CONFIG();
     ESP_ERROR_CHECK(lvgl_port_init(&port_config));
 
     esp_lcd_panel_handle_t panel;
     esp_lcd_panel_io_handle_t io;
-    const bsp_display_config_t display_config = {0};
+    bsp_display_config_t display_config = {0};
+#ifdef ZENGADGET_AMOLED_2_16
+    display_config.max_transfer_sz = BSP_LCD_H_RES * BSP_LCD_V_RES * sizeof(uint16_t);
+#endif
     ESP_ERROR_CHECK(bsp_display_new(&display_config, &panel, &io));
     esp_lcd_touch_handle_t touch_panel;
+#ifdef ZENGADGET_AMOLED_2_16
+    const bsp_display_cfg_t touch_board_config = {.touch_flags = {.swap_xy = true, .mirror_y = true}};
+    ESP_ERROR_CHECK(bsp_touch_new(&touch_board_config, &touch_panel));
+#else
     ESP_ERROR_CHECK(bsp_touch_new(NULL, &touch_panel));
+#endif
 
     const lvgl_port_display_cfg_t config = {
         .io_handle = io,
@@ -37,10 +47,10 @@ lv_display_t *board_start_portrait_display(lv_indev_t **touch)
     lv_display_t *display = lvgl_port_add_disp(&config);
     if (!display) return NULL;
 
-    ESP_ERROR_CHECK(bsp_display_lock(1000) ? ESP_OK : ESP_ERR_TIMEOUT);
+    ESP_ERROR_CHECK(lvgl_port_lock(1000) ? ESP_OK : ESP_ERR_TIMEOUT);
     lv_display_add_event_cb(display, align_qspi_area, LV_EVENT_INVALIDATE_AREA, NULL);
     const lvgl_port_touch_cfg_t touch_config = {.disp = display, .handle = touch_panel};
     *touch = lvgl_port_add_touch(&touch_config);
-    bsp_display_unlock();
+    lvgl_port_unlock();
     return *touch ? display : NULL;
 }

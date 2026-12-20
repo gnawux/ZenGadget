@@ -30,6 +30,9 @@ void app_main(void)
     unsigned reason = esp_reset_reason();
     const char *name = reason < sizeof(reset_names) / sizeof(reset_names[0]) ? reset_names[reason] : NULL;
     ESP_LOGI("zengadget", "Reset reason: %s (%u)", name ? name : "unknown", reason);
+#ifdef ZENGADGET_AMOLED_SQUARE
+    dashboard_use_square_amoled();
+#endif
 #ifdef ZENGADGET_USB_LIVE
     ESP_LOGI("zengadget", "Starting USB live test (%s)", ZENGADGET_BOARD);
     board_show_dashboard(usb_live_dashboard_create);

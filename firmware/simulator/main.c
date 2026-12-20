@@ -54,6 +54,7 @@ int main(int argc, char **argv)
     int32_t width = 480, height = 480;
     const char *title = "ZenGadget | 2.8C LCD (480 x 480)";
     bool live = false;
+    bool square_amoled = false;
     bool selected_board = false;
     for (int index = 1; index < argc; ++index) {
         if (!live && strcmp(argv[index], "--live") == 0) {
@@ -70,8 +71,12 @@ int main(int argc, char **argv)
             height = 448;
             title = "ZenGadget | 1.8-inch AMOLED V2 (368 x 448)";
             selected_board = true;
+        } else if (!selected_board && strcmp(argv[index], "amoled-2.16") == 0) {
+            title = "ZenGadget | 2.16-inch AMOLED (480 x 480)";
+            square_amoled = true;
+            selected_board = true;
         } else {
-            fprintf(stderr, "Usage: %s [lcd-2.8c|amoled-1.75c|amoled-1.75b|amoled-1.8-v2] [--live]\n", argv[0]);
+            fprintf(stderr, "Usage: %s [lcd-2.8c|amoled-1.75c|amoled-1.75b|amoled-1.8-v2|amoled-2.16] [--live]\n", argv[0]);
             return EXIT_FAILURE;
         }
     }
@@ -102,11 +107,12 @@ int main(int argc, char **argv)
         return EXIT_FAILURE;
     }
     lv_indev_set_display(mouse, display);
+    if (square_amoled) dashboard_use_square_amoled();
     if (live) {
         dashboard_create_live(display, request_refresh);
     } else {
         dashboard_create(display);
-        if (height > width) dashboard_set_battery(62, false);
+        if (square_amoled || height > width) dashboard_set_battery(62, false);
     }
 
     while (true) {
