@@ -4,7 +4,7 @@ ZenGadget builds for the original 2.8C and 1.75C prototypes, the 1.75-B, the 1.8
 
 See the [side-by-side board comparison](board-comparison.md) for CPU, memory, displays, power, microphones, and IMUs across all five models.
 
-The 1.75C's opt-in 12-position rotation has been exercised on the board at 0°, −60°, and −120°. Encrypted Wi-Fi reconfiguration and a ZenMux sync also passed using the [USB setup relay](../firmware/README.md#change-the-saved-wi-fi-network).
+The 1.75C's opt-in 12-position rotation has been exercised on the board at 0°, −60°, and −120°. Encrypted Wi-Fi reconfiguration and a ZenMux sync also passed using the [USB setup relay](../firmware/wifi-setup.md#3-start-the-usb-relay-then-enter-setup).
 
 | Spec | Desk display | Portable display |
 | --- | --- | --- |

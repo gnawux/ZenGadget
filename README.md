@@ -42,6 +42,8 @@ These are candidate features. The first release scope and data availability are 
 
 ## Supported Hardware
 
+To connect a board to a new network, follow the [USB Wi-Fi setup guide](firmware/wifi-setup.md).
+
 - **Waveshare ESP32-S3-Touch-LCD-2.8C (SKU 29086):** 480 × 480 round LCD for desk use.
 - **Waveshare ESP32-S3-Touch-AMOLED-1.75C (SKU 33691)** includes a battery and a 466 × 466 round AMOLED. The firmware offers opt-in rotation in 30° steps.
 - **Waveshare ESP32-S3-Touch-AMOLED-1.75-B (SKU 31262):** 466 × 466 round AMOLED with a protective case and a separate firmware profile.

@@ -50,15 +50,9 @@ idf.py -B "build/$board-live" \
   -D "ZENGADGET_BOARD=$board" -D ZENGADGET_USB_LIVE=ON build
 ```
 
-Use a full `flash` when installing a profile that changes the board's partition table, including the initial encrypted-storage install. When the partition table already on the board matches the new build and the HMAC key slot is the same, use `app-flash` to preserve the saved configuration. For initial USB setup, connect the board directly over USB and wait for `USB SETUP`. Close any serial monitor before using the physical port. In an interactive terminal that already exports `ZENMUX_PLATFORM_KEY`, run from `firmware/` with the board's USB port:
+Use a full `flash` when installing a profile that changes the board's partition table, including the initial encrypted-storage install. When the partition table already on the board matches the new build and the HMAC key slot is the same, use `app-flash` to preserve the saved configuration.
 
-```sh
-python provision_usb_live.py /dev/cu.usbmodem2101
-```
-
-If that terminal already uses the ESP-IDF Python virtual environment, do not reactivate it when switching boards. For USB setup alone, check that the current Python can load pySerial with `python -c 'import serial'`.
-
-Enter the 2.4 GHz WPA2 hotspot name and password at the prompts. The password is hidden. The script sends the credentials and the host's current time over USB, so set the host clock correctly. By default, credentials stay in board RAM and a reboot requires provisioning again. Once provisioned, the board can run on battery without USB.
+Use the [USB Wi-Fi setup guide](wifi-setup.md) to find the serial port, activate Python, and enter `USB SETUP`. For a live build without encrypted storage, use `python provision_usb_live.py PORT` at the guide's provisioning step. The script sends credentials and the host's current time over USB. This mode keeps credentials in RAM and requires provisioning again after a reboot.
 
 The board refreshes all three pages immediately and then once per minute. The Quota aquarium uses the real 5-hour remaining quota and stays hidden until a quota is available. The status label shows `ZenMux: Syncing` during a refresh; tap `ZenMux: Refresh` to refresh sooner. Refreshes do not overlap. Each cycle makes up to five read-only GETs to `https://zenmux.dev` with TLS certificate and hostname validation and no redirects: subscription detail, PayGo balance, cost, and two daily usage queries. Cost and usage require a personal Management API Key.
 
@@ -89,18 +83,7 @@ Use a full `flash` for the initial install so the dedicated `live_cfg` partition
 2. Run `python provision_usb_live.py --remember PORT`. Enter the credentials as usual. The board saves the new profile only after joining Wi-Fi and validating the subscription quota over HTTPS. Wait for the script to confirm the encrypted save. Failed validation leaves the previous profile intact.
 3. Cold boot the board without USB. It automatically loads the saved profile, connects to Wi-Fi, and uses SNTP (`pool.ntp.org`, UDP 123) when the clock is unset. If it cannot establish a usable time, it retries without sending credentials to the API. HTTPS certificate and hostname checks remain enabled.
 
-#### Change the saved Wi-Fi network
-
-1. Keep the board connected by USB. On the 1.75C tested here, opening the physical serial port could reboot the board and exit setup. On that board, or if you see the same behavior on another board, start the relay from `firmware/` before touching the screen. Substitute your physical port for the example below.
-
-   ```sh
-   python monitor_usb_live.py /dev/cu.usbmodem2101 "build/usb-setup-$(date +%Y%m%d-%H%M%S).log"
-   ```
-
-2. Long-press the status text at the top of any page, including `OFFLINE: RETRY`, until the board restarts and displays `USB SETUP`.
-3. In another interactive terminal with `ZENMUX_PLATFORM_KEY` exported, run `python provision_usb_live.py --remember PORT`. For `PORT`, use the `Provisioning relay` path printed in step 1 if you started the relay. Otherwise use the physical USB port. Enter the new 2.4 GHz Wi-Fi name and password and wait for `Configuration saved in encrypted storage`.
-
-If the relay is open, keep it running through setup and use its printed path for every retry. To remove the saved profile, enter the same setup mode and run `python provision_usb_live.py --forget PORT`. This erases the configuration partition and leaves the eFuse key programmed.
+To change networks, follow the [USB Wi-Fi setup guide](wifi-setup.md). To remove the saved profile, enter the same setup mode and run `python provision_usb_live.py --forget PORT`. This erases the configuration partition and leaves the eFuse key programmed.
 
 The password, SSID and API Key are encrypted together in NVS using keys derived from the protected eFuse HMAC key. They never go in source files, build images, or diagnostic logs. This protects against reading the external flash alone; it does not protect against someone who can run modified firmware or inspect live memory through an open debug interface.
 
