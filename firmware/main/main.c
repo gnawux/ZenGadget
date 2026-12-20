@@ -38,4 +38,5 @@ void app_main(void)
     ESP_LOGI("zengadget", "Starting offline dashboard (%s)", ZENGADGET_BOARD);
     board_show_dashboard(dashboard_create);
 #endif
+    board_monitor_battery(dashboard_set_battery);
 }

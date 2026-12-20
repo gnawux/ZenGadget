@@ -43,6 +43,11 @@ static struct {
     dashboard_live_status_t live_status;
     bool live_data_stale;
     dashboard_snapshot_t live_data;
+    lv_obj_t *screen;
+    lv_obj_t *battery;
+    lv_obj_t *battery_fill;
+    lv_obj_t *battery_charge;
+    lv_obj_t *battery_percent;
     lv_obj_t *scenario_labels[PAGE_COUNT];
     lv_obj_t *quota;
     lv_obj_t *reset;
@@ -76,6 +81,65 @@ static lv_obj_t *label(lv_obj_t *parent, const char *text, const lv_font_t *font
     lv_obj_set_style_text_color(obj, lv_color_hex(color), 0);
     place(obj, center_x, center_y);
     return obj;
+}
+
+static lv_obj_t *battery_block(lv_obj_t *parent, int32_t width, int32_t height, uint32_t color)
+{
+    lv_obj_t *block = lv_obj_create(parent);
+    lv_obj_remove_style_all(block);
+    lv_obj_remove_flag(block, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(block, scaled(width), scaled(height));
+    lv_obj_set_style_radius(block, scaled(5), 0);
+    lv_obj_set_style_bg_color(block, lv_color_hex(color), 0);
+    lv_obj_set_style_bg_opa(block, LV_OPA_COVER, 0);
+    return block;
+}
+
+static void create_battery(void)
+{
+    ui.battery = lv_obj_create(ui.screen);
+    lv_obj_remove_style_all(ui.battery);
+    lv_obj_remove_flag(ui.battery, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(ui.battery, scaled(44), scaled(106));
+    place(ui.battery, 427, 249);
+
+    lv_obj_t *cap = battery_block(ui.battery, 7, 4, palette->secondary);
+    lv_obj_align(cap, LV_ALIGN_TOP_MID, 0, 0);
+    lv_obj_t *track = battery_block(ui.battery, 13, 71, 0x263746);
+    lv_obj_align(track, LV_ALIGN_TOP_MID, 0, scaled(6));
+    ui.battery_fill = battery_block(track, 13, 0, 0x84D6C2);
+    lv_obj_align(ui.battery_fill, LV_ALIGN_BOTTOM_MID, 0, 0);
+
+    ui.battery_charge = lv_label_create(track);
+    lv_label_set_text(ui.battery_charge, LV_SYMBOL_CHARGE);
+    lv_obj_set_style_text_font(ui.battery_charge, LV_FONT_DEFAULT, 0);
+    lv_obj_set_style_text_color(ui.battery_charge, lv_color_hex(palette->foreground), 0);
+    lv_obj_set_style_bg_color(ui.battery_charge, lv_color_hex(0x263746), 0);
+    lv_obj_set_style_bg_opa(ui.battery_charge, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(ui.battery_charge, scaled(3), 0);
+    lv_obj_set_style_pad_hor(ui.battery_charge, scaled(2), 0);
+    lv_obj_align(ui.battery_charge, LV_ALIGN_CENTER, 0, 0);
+    ui.battery_percent = lv_label_create(ui.battery);
+    lv_obj_set_style_text_font(ui.battery_percent, LV_FONT_DEFAULT, 0);
+    lv_obj_align(ui.battery_percent, LV_ALIGN_TOP_MID, 0, scaled(82));
+}
+
+void dashboard_set_battery(int percent, bool charging)
+{
+    if (percent < 0 || percent > 100) {
+        if (ui.battery) lv_obj_add_flag(ui.battery, LV_OBJ_FLAG_HIDDEN);
+        return;
+    }
+    if (!ui.battery) create_battery();
+    lv_obj_remove_flag(ui.battery, LV_OBJ_FLAG_HIDDEN);
+    bool low = percent <= 20;
+    lv_color_t fill = lv_color_hex(low ? 0xFF6875 : 0x84D6C2);
+    lv_obj_set_style_bg_color(ui.battery_fill, fill, 0);
+    lv_obj_set_height(ui.battery_fill, (scaled(71) * percent + 50) / 100);
+    lv_label_set_text_fmt(ui.battery_percent, "%d%%", percent);
+    lv_obj_set_style_text_color(ui.battery_percent, low ? fill : lv_color_hex(palette->foreground), 0);
+    if (charging) lv_obj_remove_flag(ui.battery_charge, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_add_flag(ui.battery_charge, LV_OBJ_FLAG_HIDDEN);
 }
 
 static void page_heading(lv_obj_t *page, const char *title, int32_t center_y)
@@ -345,8 +409,8 @@ void dashboard_create_live(lv_display_t *display, void (*request_refresh)(void))
     ui.request_refresh = request_refresh;
     ui.diameter = lv_display_get_horizontal_resolution(display);
     palette = ui.diameter == 480 ? &day : &night;
-    lv_obj_t *screen = lv_display_get_screen_active(display);
-    lv_obj_t *pager = lv_tileview_create(screen);
+    ui.screen = lv_display_get_screen_active(display);
+    lv_obj_t *pager = lv_tileview_create(ui.screen);
     lv_obj_set_scrollbar_mode(pager, LV_SCROLLBAR_MODE_OFF);
     lv_obj_set_style_bg_color(pager, lv_color_hex(palette->background), 0);
     lv_obj_set_style_bg_opa(pager, LV_OPA_COVER, 0);

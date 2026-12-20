@@ -67,6 +67,8 @@ The board refreshes all three pages immediately and then once per minute. The Qu
 
 The live firmware sets cJSON's allocator before starting the network worker. Response trees use PSRAM without falling back to internal RAM, leaving internal memory available for Wi-Fi. If a tree cannot be allocated, that response is treated as a failed read.
 
+On the 1.75C AMOLED, the right edge shows the battery percentage from the onboard AXP2101 on all three pages, including offline mode. The meter turns red at 20% or below, and a lightning bolt means the battery is actively charging. The meter is hidden when no battery reading is available. The 2.8C layout is unchanged.
+
 ### Remember live configuration (opt-in)
 
 For either board, use a **fresh build directory and SDKCONFIG**. Add `-D ZENGADGET_REMEMBER_CONFIG=ON` and `-D ZENGADGET_HMAC_KEY_ID=0` to the live build command, replacing `0` with an eFuse key slot (0–5) you have verified is unused on that specific board.

@@ -157,3 +157,8 @@ void board_show_dashboard(void (*create)(lv_display_t *))
     ESP_ERROR_CHECK(esp_lv_adapter_start());
     enable_backlight();
 }
+
+void board_monitor_battery(void (*update)(int percent, bool charging))
+{
+    (void)update;
+}
