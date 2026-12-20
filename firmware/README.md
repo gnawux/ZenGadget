@@ -56,7 +56,7 @@ For the first flash (and when later restoring the offline profile), use a full `
 python provision_usb_live.py /dev/cu.usbmodem2101
 ```
 
-Enter the 2.4 GHz WPA2 hotspot name and password at the prompts. The password is hidden. The script sends the credentials and the host's current time over USB, so set the host clock correctly. Credentials are only held in board RAM, not written to flash or logged. Once provisioned, the board can run on battery without USB. Any reboot requires provisioning again.
+Enter the 2.4 GHz WPA2 hotspot name and password at the prompts. The password is hidden. The script sends the credentials and the host's current time over USB, so set the host clock correctly. By default, credentials stay in board RAM and a reboot requires provisioning again. Once provisioned, the board can run on battery without USB.
 
 The board refreshes all three pages immediately and then once per minute. The Quota aquarium uses the real 5-hour remaining quota and stays hidden until a quota is available. The status label shows `ZenMux: Syncing` during a refresh; tap `ZenMux: Refresh` to refresh sooner. Refreshes do not overlap. Each cycle makes up to five read-only GETs to `https://zenmux.dev` with TLS certificate and hostname validation and no redirects: subscription detail, PayGo balance, cost, and two daily usage queries. Cost and usage require a personal Management API Key.
 
@@ -66,6 +66,20 @@ The board refreshes all three pages immediately and then once per minute. The Qu
 - **Setup and reset diagnostics:** `SETUP FAILED` means USB or Wi-Fi initialization failed. Check the serial log, then restart and provision again. This is separate from ordinary disconnects, which the firmware retries. The startup log reports `Reset reason: <name> (<code>)`; capture it with host timestamps if investigating an unexpected reset. These diagnostics do not include credentials.
 
 The live firmware sets cJSON's allocator before starting the network worker. Response trees use PSRAM without falling back to internal RAM, leaving internal memory available for Wi-Fi. If a tree cannot be allocated, that response is treated as a failed read.
+
+### Remember live configuration (opt-in)
+
+For either board, use a **fresh build directory and SDKCONFIG**. Add `-D ZENGADGET_REMEMBER_CONFIG=ON` and `-D ZENGADGET_HMAC_KEY_ID=0` to the live build command, replacing `0` with an eFuse key slot (0–5) you have verified is unused on that specific board.
+
+Use a full `flash` for the initial install so the dedicated `live_cfg` partition is present. Keep the same slot number when updating the firmware. The listed slot is for a device-generated HMAC key, not the ZenMux API Key.
+
+1. At `USB SETUP`, run `python provision_usb_live.py --init-storage PORT` once and confirm with `INITIALIZE`. This **irreversibly programs one eFuse key block** if it is unused. The board refuses to overwrite an occupied slot with another purpose. Neither flashing by itself nor starting the board programs an eFuse.
+2. Run `python provision_usb_live.py --remember PORT`. Enter the credentials as usual. The board saves the new profile only after joining Wi-Fi and validating the subscription quota over HTTPS. Wait for the script to confirm the encrypted save. Failed validation leaves the previous profile intact.
+3. Cold boot the board without USB. It automatically loads the saved profile, connects to Wi-Fi, and uses SNTP (`pool.ntp.org`, UDP 123) when the clock is unset. If it cannot establish a usable time, it retries without sending credentials to the API. HTTPS certificate and hostname checks remain enabled.
+
+To change credentials, hold the status label at the top of any page until the board restarts into `USB SETUP`, then rerun `--remember`. A normal reboot returns to the last saved profile. To remove it, enter the same setup mode and run `python provision_usb_live.py --forget PORT`. It erases the whole configuration partition but does not undo the eFuse programming. If opening the USB port itself resets the board, start the [diagnostic relay](#opt-in-live-crash-capture) first, then hold the status label and use the relay port. The plain provisioning command still works as a RAM-only session and does not replace a saved profile.
+
+The password, SSID and API Key are encrypted together in NVS using keys derived from the protected eFuse HMAC key. They never go in source files, build images, or diagnostic logs. This protects against reading the external flash alone; it does not protect against someone who can run modified firmware or inspect live memory through an open debug interface.
 
 ### Opt-in live crash capture
 

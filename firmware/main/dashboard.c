@@ -39,6 +39,7 @@ static struct {
     unsigned scenario;
     uint32_t started_at;
     void (*request_refresh)(void);
+    void (*request_setup)(void);
     dashboard_live_status_t live_status;
     bool live_data_stale;
     dashboard_snapshot_t live_data;
@@ -249,6 +250,17 @@ static void next_scenario(lv_event_t *event)
     refresh_dashboard();
 }
 
+static void hold_status(lv_event_t *event)
+{
+    (void)event;
+    if (ui.request_setup) ui.request_setup();
+}
+
+void dashboard_set_setup_action(void (*request_setup)(void))
+{
+    ui.request_setup = request_setup;
+}
+
 static lv_obj_t *make_page(lv_obj_t *pager, unsigned index)
 {
     lv_dir_t directions = LV_DIR_NONE;
@@ -267,6 +279,7 @@ static lv_obj_t *make_page(lv_obj_t *pager, unsigned index)
     lv_obj_set_size(scenario_button, scaled(240), scaled(44));
     place(scenario_button, 240, index == 0 ? 47 : 76);
     lv_obj_add_event_cb(scenario_button, next_scenario, LV_EVENT_SHORT_CLICKED, NULL);
+    if (ui.request_setup) lv_obj_add_event_cb(scenario_button, hold_status, LV_EVENT_LONG_PRESSED, NULL);
     ui.scenario_labels[index] = lv_label_create(scenario_button);
     lv_obj_set_style_text_font(ui.scenario_labels[index], &lv_font_montserrat_20, 0);
     lv_obj_center(ui.scenario_labels[index]);

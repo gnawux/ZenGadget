@@ -13,7 +13,8 @@ import serial
 
 STATUS = re.compile(
     rb"ZG1 (?:READY|CONNECTING|WIFI_OK|WIFI_FAILED|WIFI_START_FAILED|WIFI_NO_IP|WIFI_TIMEOUT|WIFI_INIT|"
-    rb"TLS_OR_HTTP|NO_QUOTA|RESPONSE_LIMIT|WIFI_REASON [0-9]+|HTTP [0-9]{3}|OK|PARTIAL|BAD_SETUP|FAILED)"
+    rb"TLS_OR_HTTP|NO_QUOTA|RESPONSE_LIMIT|WIFI_REASON [0-9]+|HTTP [0-9]{3}|OK|PARTIAL|BAD_SETUP|FAILED|"
+    rb"REMEMBER_READY|STORAGE_READY|STORAGE_ERROR|FORGOT|SAVED|NOT_SAVED|CLOCK_WAIT)"
 )
 ENDPOINT = rb"(?:subscription/detail|payg/balance|(?:cost|usage)\?type=(?:cost|usage)&query_dimension=BIZ_DT&query_time=[0-9]{8}(?:&bill_types=metered,fallbackMetered)?)"
 PHASE = re.compile(

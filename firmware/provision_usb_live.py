@@ -23,20 +23,23 @@ def credentials():
     return ssid, password, key
 
 
-def wait_for_board(port):
+def wait_for_board(port, remember=False):
     deadline = time.monotonic() + 8
     next_probe = 0
     while time.monotonic() < deadline:
         now = time.monotonic()
         if now >= next_probe:
-            port.write(b"\nZG1?\n")
+            port.write(b"\nZG1R?\n" if remember else b"\nZG1?\n")
             next_probe = now + 1
-        if port.read_until(size=1024).strip() == b"ZG1 READY":
+        line = port.read_until(size=1024).strip()
+        if line == (b"ZG1 REMEMBER_READY" if remember else b"ZG1 READY"):
             return
+        if remember and line in (b"ZG1 STORAGE_ERROR", b"ZG1 BAD_SETUP"):
+            raise SystemExit("Encrypted storage is unavailable. Check the firmware profile and initialize storage first.")
     raise SystemExit("No USB setup response. Close the serial monitor and check for USB SETUP on the board.")
 
 
-def wait_for_result(port):
+def wait_for_result(port, remember=False):
     messages = {
         b"ZG1 CONNECTING": "Setup accepted. Connecting to the hotspot…",
         b"ZG1 WIFI_OK": "Wi-Fi connected. Reading the ZenMux dashboard over HTTPS…",
@@ -60,6 +63,7 @@ def wait_for_result(port):
         212: "Hotspot signal was too weak.",
     }
     deadline = time.monotonic() + 90
+    saved = False
     while time.monotonic() < deadline:
         line = port.read_until(size=1024).strip()
         if line in messages:
@@ -72,8 +76,18 @@ def wait_for_result(port):
             print("ZenMux rejected the Platform Key or its permissions.", flush=True)
         elif line.startswith(b"ZG1 HTTP ") and line[-3:].isdigit() and len(line) == 12:
             print(f"ZenMux returned HTTP {line[-3:].decode('ascii')}.", flush=True)
+        elif line == b"ZG1 SAVED":
+            saved = True
+        elif line == b"ZG1 NOT_SAVED":
+            raise SystemExit("Configuration was not saved: Wi-Fi or ZenMux quota validation failed. Any previous saved configuration remains.")
+        elif line == b"ZG1 STORAGE_ERROR":
+            raise SystemExit("Encrypted storage operation failed. Check the board diagnostics.")
         elif line in (b"ZG1 OK", b"ZG1 PARTIAL"):
+            if remember and not saved:
+                raise SystemExit("The board did not confirm an encrypted save.")
             print("Live dashboard received." if line == b"ZG1 OK" else "Live dashboard received with some fields unavailable.")
+            if saved:
+                print("Configuration saved in encrypted storage. It will be loaded on reboot.")
             print("The board refreshes every minute. Tap the top label to refresh now.")
             return
         elif line in (b"ZG1 BAD_SETUP", b"ZG1 WIFI_INIT", b"ZG1 FAILED"):
@@ -81,9 +95,28 @@ def wait_for_result(port):
     raise SystemExit("Timed out waiting for the first sync. Check the status at the top of the board.")
 
 
+def storage_command(port, initialize):
+    command = b"INIT_STORAGE" if initialize else b"FORGET"
+    expected = b"ZG1 STORAGE_READY" if initialize else b"ZG1 FORGOT"
+    port.write(b"\nZG1 " + command + b"\n")
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        line = port.read_until(size=1024).strip()
+        if line == expected:
+            print("Encrypted storage is ready." if initialize else "Saved configuration erased.")
+            return
+        if line in (b"ZG1 STORAGE_ERROR", b"ZG1 BAD_SETUP"):
+            raise SystemExit("Storage command failed or is not supported by this firmware. Check the board diagnostics.")
+    raise SystemExit("No storage command confirmation from the board.")
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Temporarily provision ZenGadget over a directly attached USB cable.")
-    parser.add_argument("port", help="Serial device for the 1.75C board")
+    parser = argparse.ArgumentParser(description="Provision ZenGadget over a directly attached USB cable.")
+    parser.add_argument("port", help="Board serial device or the diagnostic monitor relay")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--remember", action="store_true", help="Save a verified configuration in encrypted storage")
+    mode.add_argument("--init-storage", action="store_true", help="Initialize encrypted storage; permanently programs one eFuse key block")
+    mode.add_argument("--forget", action="store_true", help="Erase the dedicated configuration partition")
     args = parser.parse_args()
     try:
         with serial.Serial(baudrate=115200, timeout=0.25, write_timeout=2, exclusive=True) as port:
@@ -91,12 +124,22 @@ def main():
             port.dtr = False
             port.rts = False
             port.open()
-            wait_for_board(port)
+            wait_for_board(port, args.remember)
+            if args.init_storage or args.forget:
+                if not sys.stdin.isatty():
+                    raise SystemExit("Run this command in your own interactive terminal.")
+                prompt = ("Initialization permanently programs the selected eFuse block if unused. Type INITIALIZE to continue: "
+                          if args.init_storage else "Erase the saved configuration? Type FORGET to continue: ")
+                if input(prompt) != ("INITIALIZE" if args.init_storage else "FORGET"):
+                    raise SystemExit("Cancelled. No storage command sent.")
+                storage_command(port, args.init_storage)
+                return
             fields = credentials()
-            payload = f"ZG1 {int(time.time())} " + " ".join(field.hex() for field in fields) + "\n"
+            prefix = "ZG1R" if args.remember else "ZG1"
+            payload = f"{prefix} {int(time.time())} " + " ".join(field.hex() for field in fields) + "\n"
             port.write(payload.encode("ascii"))
             del payload, fields
-            wait_for_result(port)
+            wait_for_result(port, args.remember)
     except getpass.GetPassWarning:
         raise SystemExit("Could not disable password echo. Use a different terminal.") from None
     except (serial.SerialException, OSError):

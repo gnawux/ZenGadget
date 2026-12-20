@@ -27,14 +27,27 @@
 #include "mbedtls/platform_util.h"
 #include "zenmux_snapshot.h"
 
+#ifdef ZENGADGET_REMEMBER_CONFIG
+#include "esp_attr.h"
+#include "esp_netif_sntp.h"
+#include "esp_system.h"
+#include "live_storage.h"
+#include "nvs_flash.h"
+#include "nvs_sec_provider.h"
+#endif
+
 #if !CONFIG_MBEDTLS_HAVE_TIME_DATE || CONFIG_ESP_WIFI_NVS_ENABLED || !CONFIG_ESP_COREDUMP_ENABLE_TO_NONE || CONFIG_LOG_MAXIMUM_LEVEL > 3
 #error "USB live requires TLS date validation, Wi-Fi NVS and core dumps disabled, and no debug logging"
 #endif
 
 enum {
-    KEY_SIZE = 256, SERIAL_LINE_SIZE = 768, RESPONSE_SIZE = 256 * 1024, JSON_MAX_DEPTH = 32, REFRESH_MS = 60000,
+    SERIAL_LINE_SIZE = 768, RESPONSE_SIZE = 256 * 1024, JSON_MAX_DEPTH = 32, REFRESH_MS = 60000,
     LINK_UP = 1, LINK_FAILED = 2, LINK_ASSOCIATED = 4,
 };
+
+#ifndef ZENGADGET_REMEMBER_CONFIG
+enum { LIVE_KEY_SIZE = 256 };
+#endif
 
 typedef struct {
     char bytes[RESPONSE_SIZE];
@@ -62,6 +75,12 @@ static TaskHandle_t worker;
 static EventGroupHandle_t link_events;
 static atomic_uint disconnect_reason;
 static bool ui_can_refresh;
+#ifdef ZENGADGET_REMEMBER_CONFIG
+static atomic_bool can_request_setup;
+static atomic_bool setup_requested;
+static __NOINIT_ATTR uint32_t next_boot_mode;
+static const uint32_t setup_mode = 0x5a475553;
+#endif
 
 static void serial_status(const char *line)
 {
@@ -254,6 +273,48 @@ static void request_refresh(void)
     }
 }
 
+#ifdef ZENGADGET_REMEMBER_CONFIG
+static void request_setup(void)
+{
+    if (worker && atomic_load(&can_request_setup)) {
+        atomic_store(&setup_requested, true);
+        xTaskNotifyGive(worker);
+    }
+}
+
+static void restart_for_setup(void)
+{
+    if (atomic_load(&setup_requested)) {
+        next_boot_mode = setup_mode;
+        esp_restart();
+    }
+}
+
+static void report_storage_result(esp_err_t result, const char *success)
+{
+    if (result == ESP_OK) {
+        serial_status(success);
+    } else {
+        ESP_LOGW(tag, "Configuration storage: %s", esp_err_to_name(result));
+        serial_status("\nZG1 STORAGE_ERROR\n");
+    }
+}
+
+static bool clock_ready(void)
+{
+    static bool sntp_started;
+    if (time(NULL) >= 1735689600LL && time(NULL) < 4102444800LL) return true;
+    if (!sntp_started) {
+        const esp_sntp_config_t config = ESP_NETIF_SNTP_DEFAULT_CONFIG("pool.ntp.org");
+        if (esp_netif_sntp_init(&config) != ESP_OK) return false;
+        sntp_started = true;
+    }
+    esp_netif_sntp_sync_wait(pdMS_TO_TICKS(8000));
+    time_t now = time(NULL);
+    return now >= 1735689600LL && now < 4102444800LL;
+}
+#endif
+
 static int hex_digit(char digit)
 {
     if (digit >= '0' && digit <= '9') return digit - '0';
@@ -277,7 +338,7 @@ static bool decode_hex(const char *input, uint8_t *output, size_t minimum, size_
     return true;
 }
 
-static bool parse_setup(char *line, wifi_config_t *config, char *key)
+static bool parse_setup(char *line, const char *expected_prefix, wifi_config_t *config, char *key)
 {
     char *state = NULL;
     char *prefix = strtok_r(line, " ", &state);
@@ -285,18 +346,18 @@ static bool parse_setup(char *line, wifi_config_t *config, char *key)
     char *ssid = strtok_r(NULL, " ", &state);
     char *password = strtok_r(NULL, " ", &state);
     char *token = strtok_r(NULL, " ", &state);
-    if (!prefix || strcmp(prefix, "ZG1") || !timestamp || strtok_r(NULL, " ", &state)) return false;
+    if (!prefix || strcmp(prefix, expected_prefix) || !timestamp || strtok_r(NULL, " ", &state)) return false;
     char *end;
     long long epoch = strtoll(timestamp, &end, 10);
     if (*end || epoch < 1735689600LL || epoch >= 4102444800LL) return false;
     if (!decode_hex(ssid, config->sta.ssid, 1, sizeof(config->sta.ssid), false) ||
         !decode_hex(password, config->sta.password, 8, 63, false) ||
-        !decode_hex(token, (uint8_t *)key, 1, KEY_SIZE, true)) return false;
+        !decode_hex(token, (uint8_t *)key, 1, LIVE_KEY_SIZE, true)) return false;
     struct timeval clock = {.tv_sec = (time_t)epoch};
     return settimeofday(&clock, NULL) == 0;
 }
 
-static void wait_for_setup(wifi_config_t *config, char *key)
+static bool wait_for_setup(wifi_config_t *config, char *key)
 {
     char line[SERIAL_LINE_SIZE];
     size_t length = 0;
@@ -311,17 +372,31 @@ static void wait_for_setup(wifi_config_t *config, char *key)
         }
         line[length] = '\0';
         bool accepted = false;
+        bool remember = false;
         if (!overflow && strcmp(line, "ZG1?") == 0) {
             serial_status("\nZG1 READY\n");
-        } else if (!overflow && parse_setup(line, config, key)) {
+#ifdef ZENGADGET_REMEMBER_CONFIG
+        } else if (!overflow && strcmp(line, "ZG1 INIT_STORAGE") == 0) {
+            report_storage_result(live_storage_open(true), "\nZG1 STORAGE_READY\n");
+        } else if (!overflow && strcmp(line, "ZG1 FORGET") == 0) {
+            report_storage_result(live_storage_forget(), "\nZG1 FORGOT\n");
+        } else if (!overflow && strcmp(line, "ZG1R?") == 0) {
+            report_storage_result(live_storage_open(false), "\nZG1 REMEMBER_READY\n");
+        } else if (!overflow && strncmp(line, "ZG1R ", sizeof("ZG1R ") - 1) == 0) {
+            esp_err_t result = live_storage_open(false);
+            if (result != ESP_OK) report_storage_result(result, NULL);
+            else if ((accepted = parse_setup(line, "ZG1R", config, key))) remember = true;
+            else serial_status("\nZG1 BAD_SETUP\n");
+#endif
+        } else if (!overflow && parse_setup(line, "ZG1", config, key)) {
             accepted = true;
         } else if (overflow || length) {
             serial_status("\nZG1 BAD_SETUP\n");
         }
         mbedtls_platform_zeroize(line, sizeof(line));
-        if (accepted) return;
+        if (accepted) return remember;
         mbedtls_platform_zeroize(config, sizeof(*config));
-        mbedtls_platform_zeroize(key, KEY_SIZE + 1);
+        mbedtls_platform_zeroize(key, LIVE_KEY_SIZE + 1);
         length = 0;
         overflow = false;
     }
@@ -507,7 +582,7 @@ static void release_data(cJSON *data, const char *endpoint)
 #endif
 }
 
-static dashboard_live_status_t fetch_snapshot(const char *key, dashboard_snapshot_t *snapshot)
+static dashboard_live_status_t fetch_snapshot(const char *key, dashboard_snapshot_t *snapshot, bool *quota_valid)
 {
     response_t *response = malloc(sizeof(*response));
     if (!response) return DASHBOARD_LIVE_ERROR;
@@ -524,7 +599,7 @@ static dashboard_live_status_t fetch_snapshot(const char *key, dashboard_snapsho
     zenmux_session_t session = {.client = esp_http_client_init(&config), .response = response};
     unsigned success = 0;
     if (session.client) {
-        char authorization[sizeof("Bearer ") + KEY_SIZE];
+        char authorization[sizeof("Bearer ") + LIVE_KEY_SIZE];
         snprintf(authorization, sizeof(authorization), "Bearer %s", key);
         esp_err_t result = esp_http_client_set_header(session.client, "Authorization", authorization);
         mbedtls_platform_zeroize(authorization, sizeof(authorization));
@@ -532,7 +607,8 @@ static dashboard_live_status_t fetch_snapshot(const char *key, dashboard_snapsho
             const char *subscription_endpoint = "subscription/detail";
             cJSON *subscription = get_data(&session, subscription_endpoint);
             time_t sampled_at = time(NULL);
-            success += zenmux_parse_quota(subscription, sampled_at, snapshot);
+            *quota_valid = zenmux_parse_quota(subscription, sampled_at, snapshot);
+            success += *quota_valid;
             if (subscription && !snapshot->has_five_hour && !snapshot->has_seven_day) serial_status("\nZG1 NO_QUOTA\n");
             release_data(subscription, subscription_endpoint);
 
@@ -580,7 +656,7 @@ static void live_worker(void *context)
 {
     (void)context;
     wifi_config_t config = {0};
-    char key[KEY_SIZE + 1] = {0};
+    char key[LIVE_KEY_SIZE + 1] = {0};
     usb_serial_jtag_driver_config_t usb = USB_SERIAL_JTAG_DRIVER_CONFIG_DEFAULT();
     usb.rx_buffer_size = 1024;
 #ifdef ZENGADGET_USB_DIAGNOSTICS
@@ -596,23 +672,49 @@ static void live_worker(void *context)
     esp_log_level_set("HTTP_CLIENT", ESP_LOG_NONE);
     setenv("TZ", "UTC0", 1);
     tzset();
-    wait_for_setup(&config, key);
+    bool loaded = false;
+#ifdef ZENGADGET_REMEMBER_CONFIG
+    bool setup_only = esp_reset_reason() == ESP_RST_SW && next_boot_mode == setup_mode;
+    next_boot_mode = 0;
+    if (!setup_only) {
+        result = live_storage_open(false);
+        if (result == ESP_OK) result = live_storage_load(&config, key);
+        loaded = result == ESP_OK;
+        if (!loaded && result != ESP_ERR_NVS_NOT_FOUND && result != ESP_ERR_NVS_SEC_HMAC_KEY_NOT_FOUND) {
+            report_storage_result(result, NULL);
+        }
+    }
+#endif
+    bool remember = !loaded && wait_for_setup(&config, key);
+#ifdef ZENGADGET_REMEMBER_CONFIG
+    atomic_store(&can_request_setup, true);
+#endif
     serial_status("\nZG1 CONNECTING\n");
     result = start_wifi(&config);
-    mbedtls_platform_zeroize(&config, sizeof(config));
+    if (!remember || result != ESP_OK) mbedtls_platform_zeroize(&config, sizeof(config));
     if (result != ESP_OK) {
         mbedtls_platform_zeroize(key, sizeof(key));
         ESP_LOGE(tag, "Wi-Fi initialization failed: %s", esp_err_to_name(result));
         serial_status("\nZG1 WIFI_INIT\n");
         publish(DASHBOARD_LIVE_SETUP_FAILED, NULL);
+#ifdef ZENGADGET_REMEMBER_CONFIG
+        for (;;) {
+            restart_for_setup();
+            ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        }
+#else
         vTaskDelete(NULL);
         return;
+#endif
     }
     bool has_data = false;
 #ifdef ZENGADGET_USB_DIAGNOSTICS
     unsigned round = 0;
 #endif
     for (;;) {
+#ifdef ZENGADGET_REMEMBER_CONFIG
+        restart_for_setup();
+#endif
         TickType_t start = xTaskGetTickCount();
 #ifdef ZENGADGET_USB_DIAGNOSTICS
         log_sync_baseline(++round);
@@ -621,13 +723,32 @@ static void live_worker(void *context)
         dashboard_snapshot_t snapshot = {0};
         bool connected = connect_wifi();
         if (connected) serial_status("\nZG1 WIFI_OK\n");
-        dashboard_live_status_t status = connected ? fetch_snapshot(key, &snapshot) : DASHBOARD_LIVE_ERROR;
+        bool ready = connected;
+#ifdef ZENGADGET_REMEMBER_CONFIG
+        if (ready && loaded && !clock_ready()) {
+            ready = false;
+            serial_status("\nZG1 CLOCK_WAIT\n");
+        }
+#endif
+        bool quota_valid = false;
+        dashboard_live_status_t status = ready ? fetch_snapshot(key, &snapshot, &quota_valid) : DASHBOARD_LIVE_ERROR;
+#ifdef ZENGADGET_REMEMBER_CONFIG
+        if (remember) {
+            if (quota_valid) report_storage_result(live_storage_save(&config, key), "\nZG1 SAVED\n");
+            else serial_status("\nZG1 NOT_SAVED\n");
+            mbedtls_platform_zeroize(&config, sizeof(config));
+            remember = false;
+        }
+#endif
 #ifdef ZENGADGET_USB_DIAGNOSTICS
         char diagnostic[64];
         snprintf(diagnostic, sizeof(diagnostic), "\nZGDIAG WORKER_STACK_MIN %u\n", (unsigned)uxTaskGetStackHighWaterMark(NULL));
         write_diagnostic(diagnostic, pdMS_TO_TICKS(100));
 #endif
         ulTaskNotifyTake(pdTRUE, 0);
+#ifdef ZENGADGET_REMEMBER_CONFIG
+        restart_for_setup();
+#endif
         if (status != DASHBOARD_LIVE_ERROR) {
             has_data = true;
             serial_status(status == DASHBOARD_LIVE_READY ? "\nZG1 OK\n" : "\nZG1 PARTIAL\n");
@@ -646,6 +767,9 @@ void usb_live_dashboard_create(lv_display_t *display)
 {
     updates = xQueueCreate(1, sizeof(update_t));
     ESP_ERROR_CHECK(updates ? ESP_OK : ESP_ERR_NO_MEM);
+#ifdef ZENGADGET_REMEMBER_CONFIG
+    dashboard_set_setup_action(request_setup);
+#endif
     dashboard_create_live(display, request_refresh);
     dashboard_set_live_status(DASHBOARD_LIVE_USB_SETUP, NULL);
     lv_timer_create(update_dashboard, 100, NULL);
