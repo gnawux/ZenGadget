@@ -6,6 +6,8 @@ ZenGadget is an ESP32 desk gadget prototype for checking [ZenMux](https://zenmux
 
 ## Demos
 
+See the [Features guide](docs/features.md) for the dashboard and hardware features.
+
 Both clips were filmed on the 1.75-inch AMOLED prototype. Select a thumbnail to open the video.
 
 | Offline quota aquarium | Live ZenMux dashboard |

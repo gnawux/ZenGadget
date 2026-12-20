@@ -6,6 +6,8 @@ ZenGadget 是一个 ESP32 桌面小摆件原型，用来一眼看清 [ZenMux](ht
 
 ## 实机演示
 
+各项仪表盘和硬件功能见[功能介绍](docs/features.zh-CN.md)。
+
 两段视频均在 1.75 吋 AMOLED 原型机上实拍。点击预览图即可打开视频。
 
 | 离线额度鱼缸 | ZenMux 联网仪表盘 |
