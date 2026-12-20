@@ -6,6 +6,8 @@ See the [side-by-side board comparison](board-comparison.md) for CPU, memory, di
 
 The 1.75C's opt-in 12-position rotation has been exercised on the board at 0°, −60°, and −120°. Encrypted Wi-Fi reconfiguration and a ZenMux sync also passed using the [USB setup relay](../firmware/wifi-setup.md#3-start-the-usb-relay-then-enter-setup).
 
+The 1.75-B and 2.8C use the same opt-in 12-position rotation. On-device checks for upright orientation and touch are pending for both, as is a refresh timing check for the 2.8C RGB panel.
+
 | Spec | Desk display | Portable display |
 | --- | --- | --- |
 | Waveshare model | ESP32-S3-Touch-LCD-2.8C | ESP32-S3-Touch-AMOLED-1.75C |

@@ -1,9 +1,9 @@
-#include "board.h"
+#include "round_auto_rotation.h"
 #include "imu.h"
 #include "round_display.h"
 #include "round_orientation.h"
 
-#include "bsp/esp-bsp.h"
+#include "esp_lv_adapter.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -14,6 +14,7 @@
 
 enum { SAMPLE_PERIOD_MS = 125 };
 static const char *const tag = "zengadget_round";
+static i2c_master_bus_handle_t imu_bus;
 
 #ifdef ZENGADGET_ROTATION_DIAGNOSTICS
 static int32_t angle_displayed;
@@ -56,7 +57,7 @@ static void round_rotation_task(void *context)
 {
     lv_indev_t *touch = context;
     qmi8658_dev_t imu = {0};
-    esp_err_t result = board_init_accelerometer(&imu);
+    esp_err_t result = board_init_accelerometer(&imu, imu_bus);
     if (result != ESP_OK) {
         ESP_LOGW(tag, "Clock-position rotation unavailable: %s", esp_err_to_name(result));
         if (imu.dev_handle) i2c_master_bus_rm_device(imu.dev_handle);
@@ -65,12 +66,12 @@ static void round_rotation_task(void *context)
     }
 
 #ifdef ZENGADGET_ROTATION_DIAGNOSTICS
-    if (bsp_display_lock(UINT32_MAX) == ESP_OK) {
+    if (esp_lv_adapter_lock(UINT32_MAX) == ESP_OK) {
         lv_display_t *display = lv_indev_get_display(touch);
         lv_display_add_event_cb(display, log_refresh_cost, LV_EVENT_REFR_START, NULL);
         lv_display_add_event_cb(display, log_refresh_cost, LV_EVENT_FLUSH_FINISH, NULL);
         lv_display_add_event_cb(display, log_refresh_cost, LV_EVENT_REFR_READY, NULL);
-        bsp_display_unlock();
+        esp_lv_adapter_unlock();
     }
 #endif
 
@@ -85,21 +86,23 @@ static void round_rotation_task(void *context)
         }
         int32_t target;
         if (!round_orientation_sample(&state, x_mg / 1000.0f, y_mg / 1000.0f, z_mg / 1000.0f,
-                                      displayed, &target) || bsp_display_lock(50) != ESP_OK) continue;
+                                      displayed, &target) || esp_lv_adapter_lock(50) != ESP_OK) continue;
         if (lv_indev_get_state(touch) != LV_INDEV_STATE_PRESSED) {
             board_set_round_display_angle(target);
             displayed = target;
 #ifdef ZENGADGET_ROTATION_DIAGNOSTICS
             angle_displayed = target;
+            ESP_LOGI(tag, "Accelerometer (mg): x=%d y=%d z=%d", (int)x_mg, (int)y_mg, (int)z_mg);
 #endif
             ESP_LOGI(tag, "Dashboard angle: %d tenths of a degree", (int)displayed);
         }
-        bsp_display_unlock();
+        esp_lv_adapter_unlock();
     }
 }
 
-void board_start_round_auto_rotation(lv_indev_t *touch)
+void board_start_round_auto_rotation(lv_indev_t *touch, i2c_master_bus_handle_t bus)
 {
+    imu_bus = bus;
     if (!touch || xTaskCreate(round_rotation_task, "zg_round_rotate", 3072, touch, 1, NULL) != pdPASS) {
         ESP_LOGW(tag, "Could not start clock-position rotation");
     }

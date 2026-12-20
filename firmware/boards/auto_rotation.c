@@ -2,6 +2,7 @@
 #include "imu.h"
 #include "orientation.h"
 
+#include "bsp/esp-bsp.h"
 #include "esp_log.h"
 #include "esp_lvgl_port.h"
 #include "freertos/FreeRTOS.h"
@@ -22,7 +23,7 @@ static void rotation_task(void *context)
     lv_display_t *display = lv_indev_get_display(touch);
     orientation_t orientation = {.candidate = -1};
     qmi8658_dev_t imu = {0};
-    esp_err_t result = board_init_accelerometer(&imu);
+    esp_err_t result = board_init_accelerometer(&imu, bsp_i2c_get_handle());
     if (result != ESP_OK) {
         ESP_LOGW(tag, "Auto rotation unavailable: %s", esp_err_to_name(result));
         if (imu.dev_handle) i2c_master_bus_rm_device(imu.dev_handle);

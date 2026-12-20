@@ -71,7 +71,9 @@ On the square 2.16, the whole dashboard and touch can rotate to 0°, 90°, 180°
 
 For a rotation diagnostic build on either board, add `-D ZENGADGET_ROTATION_DIAGNOSTICS=ON` to log the measured acceleration and orientation decision about once per second. The default logs only orientation changes.
 
-On the round 1.75C, `-D ZENGADGET_ROUND_AUTO_ROTATION=ON` is an experimental option. The dashboard snaps to 12 clock positions, one every 30°. Hold the board at a steady angle for about 0.6 seconds. The tilt must pass the midpoint between adjacent positions by another 3° before the display switches. Keeping the board nearly flat or touching the screen holds the current orientation. LVGL draws into a logical framebuffer in PSRAM. The display driver rotates the updated region for the panel and maps touch back to the logical coordinates. The standard 1.75C profile leaves this experiment disabled. Adding `-D ZENGADGET_ROTATION_DIAGNOSTICS=ON` logs LVGL refresh timings for the experiment.
+The round 1.75C, 1.75-B, and 2.8C support experimental 12-position rotation. Add `-D ZENGADGET_ROUND_AUTO_ROTATION=ON` to the board's offline or live build. Hold the board at a steady angle for about 0.6 seconds. The dashboard snaps to 30° steps, with 3° of hysteresis past the midpoint between steps. Laying the board flat or touching the screen holds the current orientation.
+
+LVGL draws into a logical framebuffer in PSRAM. Only the updated region is rotated, and touch is mapped back to logical coordinates. The AMOLED boards share the QSPI strip transfer path. The 2.8C renders into the hidden RGB framebuffer and swaps at a frame boundary. Add `-D ZENGADGET_ROTATION_DIAGNOSTICS=ON` for refresh timings and the accelerometer readings at each orientation change.
 
 ### Remember live configuration (opt-in)
 

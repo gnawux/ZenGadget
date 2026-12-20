@@ -12,6 +12,16 @@
 
 #include "st7701_init.h"
 
+#ifdef ZENGADGET_ROUND_AUTO_ROTATION
+#include <stdatomic.h>
+#include <string.h>
+
+#include "esp_log.h"
+#include "freertos/semphr.h"
+#include "round_auto_rotation.h"
+#include "round_display.h"
+#endif
+
 enum {
     PANEL_SIZE = 480, BACKLIGHT_GPIO = 6, TOUCH_INTERRUPT_GPIO = 16,
     EXPANDER_OUTPUT = 0x01, EXPANDER_DIRECTION = 0x03,
@@ -86,8 +96,12 @@ static esp_lcd_panel_handle_t init_rgb_panel(void)
     esp_lcd_panel_handle_t panel;
     const esp_lcd_rgb_panel_config_t config = {
         .clk_src = LCD_CLK_SRC_DEFAULT, .data_width = 16,
+#ifdef ZENGADGET_ROUND_AUTO_ROTATION
+        .num_fbs = 2,
+#else
         .num_fbs = esp_lv_adapter_get_required_frame_buffer_count(ESP_LV_ADAPTER_TEAR_AVOID_MODE_DEFAULT_RGB,
                                                                   ESP_LV_ADAPTER_ROTATE_0),
+#endif
         .bounce_buffer_size_px = PANEL_SIZE * 10,
         .disp_gpio_num = -1, .pclk_gpio_num = 41, .vsync_gpio_num = 39,
         .hsync_gpio_num = 38, .de_gpio_num = 40,
@@ -103,6 +117,74 @@ static esp_lcd_panel_handle_t init_rgb_panel(void)
     ESP_ERROR_CHECK(esp_lcd_panel_init(panel));
     return panel;
 }
+
+#ifdef ZENGADGET_ROUND_AUTO_ROTATION
+static esp_lcd_panel_handle_t rgb_panel;
+static void *framebuffers[2];
+static SemaphoreHandle_t frame_switched;
+static atomic_bool awaiting_switch;
+static bool submitted_frame;
+static unsigned front_buffer;
+static lv_area_t previous_update = {0, 0, PANEL_SIZE - 1, PANEL_SIZE - 1};
+static bool redraw_full_frame = true;
+
+static bool IRAM_ATTR frame_buffer_complete(esp_lcd_panel_handle_t panel,
+                                           const esp_lcd_rgb_panel_event_data_t *event, void *context)
+{
+    if (!atomic_load(&awaiting_switch)) return false;
+    atomic_store(&awaiting_switch, false);
+    BaseType_t wake = pdFALSE;
+    xSemaphoreGiveFromISR(frame_switched, &wake);
+    return wake == pdTRUE;
+}
+
+static void present_rotated_frame(const lv_area_t *area)
+{
+    static const lv_area_t full = {0, 0, PANEL_SIZE - 1, PANEL_SIZE - 1};
+    if (submitted_frame && xSemaphoreTake(frame_switched, pdMS_TO_TICKS(100)) != pdTRUE) {
+        if (!redraw_full_frame) ESP_LOGW("zengadget_rgb", "Frame switch timed out");
+        redraw_full_frame = true;
+        return;
+    }
+    unsigned back_buffer = front_buffer ^ 1;
+    const lv_area_t *update = redraw_full_frame ? &full : area;
+    uint16_t *back = framebuffers[back_buffer];
+    const uint16_t *front = framebuffers[front_buffer];
+
+    // The hidden buffer is one frame behind. Copy the previous delta unless the new one covers it.
+    if (previous_update.x1 < update->x1 || previous_update.x2 > update->x2 ||
+        previous_update.y1 < update->y1 || previous_update.y2 > update->y2) {
+        size_t bytes = lv_area_get_width(&previous_update) * sizeof(*back);
+        for (int y = previous_update.y1; y <= previous_update.y2; ++y) {
+            int offset = y * PANEL_SIZE + previous_update.x1;
+            memcpy(back + offset, front + offset, bytes);
+        }
+    }
+    round_display_sample(back + update->y1 * PANEL_SIZE + update->x1, PANEL_SIZE, update);
+    esp_err_t result = esp_lcd_panel_draw_bitmap(rgb_panel, 0, 0, PANEL_SIZE, PANEL_SIZE, back);
+    submitted_frame = result == ESP_OK;
+    redraw_full_frame = !submitted_frame;
+    if (submitted_frame) {
+        // With bounce buffers the driver latches this submission at a frame boundary.
+        atomic_store(&awaiting_switch, true);
+        front_buffer = back_buffer;
+        previous_update = *update;
+    } else {
+        ESP_LOGE("zengadget_rgb", "Frame submission failed: %s", esp_err_to_name(result));
+    }
+}
+
+static void bind_rotated_rgb(esp_lcd_panel_handle_t panel, lv_display_t *display, lv_indev_t *indev)
+{
+    rgb_panel = panel;
+    ESP_ERROR_CHECK(esp_lcd_rgb_panel_get_frame_buffer(panel, 2, &framebuffers[0], &framebuffers[1]));
+    frame_switched = xSemaphoreCreateBinary();
+    ESP_ERROR_CHECK(frame_switched ? ESP_OK : ESP_ERR_NO_MEM);
+    const esp_lcd_rgb_panel_event_callbacks_t events = {.on_frame_buf_complete = frame_buffer_complete};
+    ESP_ERROR_CHECK(esp_lcd_rgb_panel_register_event_callbacks(panel, &events, NULL));
+    round_display_bind(display, indev, present_rotated_frame);
+}
+#endif
 
 static esp_lcd_touch_handle_t init_touch(i2c_master_bus_handle_t bus)
 {
@@ -145,17 +227,41 @@ void board_show_dashboard(void (*create)(lv_display_t *))
     esp_lcd_panel_handle_t panel = init_rgb_panel();
     esp_lcd_touch_handle_t touch = init_touch(bus);
 
-    const esp_lv_adapter_config_t adapter = ESP_LV_ADAPTER_DEFAULT_CONFIG();
+    esp_lv_adapter_config_t adapter = ESP_LV_ADAPTER_DEFAULT_CONFIG();
+#ifdef ZENGADGET_ROUND_AUTO_ROTATION
+    // Serialize frame submissions with the LCD interrupt on the core that initialized the panel.
+    adapter.task_core_id = xPortGetCoreID();
+#endif
     ESP_ERROR_CHECK(esp_lv_adapter_init(&adapter));
+#ifdef ZENGADGET_ROUND_AUTO_ROTATION
+    ESP_ERROR_CHECK(esp_lv_adapter_set_default_display_idf_callback_registration_enabled(false));
+    const esp_lv_adapter_display_config_t config = {
+        .panel = panel,
+        .profile = {
+            .interface = ESP_LV_ADAPTER_PANEL_IF_RGB,
+            .hor_res = PANEL_SIZE, .ver_res = PANEL_SIZE,
+            .buffer_height = 50, .use_psram = true,
+        },
+        .tear_avoid_mode = ESP_LV_ADAPTER_TEAR_AVOID_MODE_NONE,
+    };
+#else
     const esp_lv_adapter_display_config_t config = ESP_LV_ADAPTER_DISPLAY_RGB_DEFAULT_CONFIG(
         panel, NULL, PANEL_SIZE, PANEL_SIZE, ESP_LV_ADAPTER_ROTATE_0);
+#endif
     lv_display_t *display = esp_lv_adapter_register_display(&config);
     ESP_ERROR_CHECK(display ? ESP_OK : ESP_FAIL);
     const esp_lv_adapter_touch_config_t input = ESP_LV_ADAPTER_TOUCH_DEFAULT_CONFIG(display, touch);
-    ESP_ERROR_CHECK(esp_lv_adapter_register_touch(&input) ? ESP_OK : ESP_FAIL);
+    lv_indev_t *indev = esp_lv_adapter_register_touch(&input);
+    ESP_ERROR_CHECK(indev ? ESP_OK : ESP_FAIL);
+#ifdef ZENGADGET_ROUND_AUTO_ROTATION
+    bind_rotated_rgb(panel, display, indev);
+#endif
     create(display);
     ESP_ERROR_CHECK(esp_lv_adapter_start());
     enable_backlight();
+#ifdef ZENGADGET_ROUND_AUTO_ROTATION
+    board_start_round_auto_rotation(indev, bus);
+#endif
 }
 
 void board_monitor_battery(void (*update)(int percent, bool charging))

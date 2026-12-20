@@ -1,6 +1,5 @@
 #include "imu.h"
 
-#include "bsp/esp-bsp.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
@@ -12,9 +11,8 @@ enum {
     IMU_CTRL1_I2C = 0x60,
 };
 
-esp_err_t board_init_accelerometer(qmi8658_dev_t *imu)
+esp_err_t board_init_accelerometer(qmi8658_dev_t *imu, i2c_master_bus_handle_t bus)
 {
-    i2c_master_bus_handle_t bus = bsp_i2c_get_handle();
     if (!bus) return ESP_ERR_INVALID_STATE;
     uint8_t address = QMI8658_ADDRESS_HIGH;
     if (i2c_master_probe(bus, address, I2C_PROBE_TIMEOUT_MS) != ESP_OK) address = QMI8658_ADDRESS_LOW;

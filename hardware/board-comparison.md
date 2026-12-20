@@ -17,10 +17,10 @@ The five Waveshare boards below run ZenGadget on the same ESP32-S3 platform. The
 | Onboard microphones | None documented; onboard buzzer is output only | Dual microphones, ES7210 ADC | Dual microphones, ES7210 ADC | One analog microphone, ES8311 codec | Dual microphones, ES7210 ADC |
 | IMU | QMI8658 | QMI8658 | QMI8658 | QMI8658 | QMI8658A / QMI8658C |
 | Battery meter in ZenGadget | Not implemented | Right-edge vertical bar | Right-edge vertical bar | Horizontal bar beside the title | Horizontal bar beside the title |
-| Auto rotation in ZenGadget | Not implemented | 12 positions, every 30° (experimental, opt-in) | Not implemented | 0° / 180° | 0° / 90° / 180° / 270° |
+| Auto rotation in ZenGadget | 12 positions (experimental, opt-in) | 12 positions (experimental, opt-in) | 12 positions (experimental, opt-in) | 0° / 180° | 0° / 90° / 180° / 270° |
 
 - Pixel density is estimated from the nominal diameter for round screens and the nominal diagonal for rectangular screens. It is not a measurement of the active panel.
-- All five boards have a six-axis IMU (a three-axis accelerometer and a three-axis gyroscope). Automatic rotation is enabled by default on the 1.8 V2 and 2.16. The 1.75C has an opt-in experiment. ZenGadget does not record audio on any board.
+- All five boards have a six-axis IMU (a three-axis accelerometer and a three-axis gyroscope). Automatic rotation is enabled by default on the 1.8 V2 and 2.16. The three round boards use 30° steps when the experimental build flag is enabled. ZenGadget does not record audio on any board.
 - Each board has a two-pin MX1.25 connector for its main battery. Check connector polarity and available space before buying or swapping batteries. Battery inclusion depends on the SKU, not the display or touch revision.
 - The 1.8 entry is for **V2** only. V1 uses SH8601 / FT3168. The 2.8C and 2.16 have the same pixel dimensions but different shapes, interfaces, and firmware images.
 

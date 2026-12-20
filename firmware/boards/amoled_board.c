@@ -6,6 +6,7 @@
 #include "freertos/task.h"
 
 #ifdef ZENGADGET_ROUND_AUTO_ROTATION
+#include "round_auto_rotation.h"
 #include "round_display.h"
 #endif
 
@@ -51,7 +52,7 @@ void board_show_dashboard(void (*create)(lv_display_t *))
     lv_display_t *display = board_start_qspi_display(&touch);
 #elif defined(ZENGADGET_ROUND_AUTO_ROTATION)
     lv_indev_t *touch = NULL;
-    lv_display_t *display = board_start_round_display(&touch);
+    lv_display_t *display = board_start_round_amoled(&touch);
 #else
     lv_display_t *display = bsp_display_start();
 #endif
@@ -63,7 +64,7 @@ void board_show_dashboard(void (*create)(lv_display_t *))
 #ifdef ZENGADGET_AMOLED_QSPI_PORT
     board_start_auto_rotation(touch);
 #elif defined(ZENGADGET_ROUND_AUTO_ROTATION)
-    board_start_round_auto_rotation(touch);
+    board_start_round_auto_rotation(touch, bsp_i2c_get_handle());
 #endif
 }
 

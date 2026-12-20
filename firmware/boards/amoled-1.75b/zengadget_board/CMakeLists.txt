@@ -1,1 +1,12 @@
-idf_component_register(SRCS "../../amoled_board.c" INCLUDE_DIRS "../.." PRIV_REQUIRES esp_driver_i2c)
+set(sources "../../amoled_board.c")
+if(ZENGADGET_ROUND_AUTO_ROTATION)
+    list(APPEND sources "../../imu.c" "../../round_auto_rotation.c" "../../round_orientation.c"
+                        "../../round_display.c" "../../round_amoled.c")
+endif()
+idf_component_register(SRCS ${sources} INCLUDE_DIRS "../.." PRIV_REQUIRES esp_driver_i2c esp_timer log)
+if(ZENGADGET_ROUND_AUTO_ROTATION)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE ZENGADGET_ROUND_AUTO_ROTATION=1)
+    if(ZENGADGET_ROTATION_DIAGNOSTICS)
+        target_compile_definitions(${COMPONENT_LIB} PRIVATE ZENGADGET_ROTATION_DIAGNOSTICS=1)
+    endif()
+endif()
