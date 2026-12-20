@@ -13,6 +13,8 @@ static struct {
     lv_obj_t *pager;
     const quota_aquarium_palette_t *palette;
     int32_t diameter;
+    int32_t height;
+    bool rectangular;
     bool available;
     bool syncing;
     bool has_heading;
@@ -52,6 +54,11 @@ static int32_t pixels(float units)
     return lroundf(units * tank.diameter / tank_size);
 }
 
+static int32_t rows(float units)
+{
+    return lroundf(units * tank.height / tank_size);
+}
+
 static float cap_area(float line)
 {
     float offset = (line - center) / center;
@@ -62,6 +69,7 @@ static float waterline(float level)
 {
     float top = 132;
     float bottom = 392;
+    if (tank.rectangular) return bottom - (bottom - top) * level;
     float dry = cap_area(bottom);
     float target = dry + (cap_area(top) - dry) * level;
     for (unsigned iteration = 0; iteration < 12; ++iteration) {
@@ -96,12 +104,13 @@ static void paint_water(bool surface_only)
     }
     float scale = (float)tank.diameter / tank_size;
     float mid = tank.diameter * .5f;
-    float line = tank.line * scale;
-    float amplitude = (.7f + 3.2f * sqrtf(tank.level)) * scale;
+    float height_scale = (float)tank.height / tank_size;
+    float line = tank.line * height_scale;
+    float amplitude = (.7f + 3.2f * sqrtf(tank.level)) * height_scale;
     int32_t top = (int32_t)floorf(line - amplitude - 2);
     int32_t bottom = (int32_t)ceilf(line + amplitude + 2);
     int32_t first = surface_only ? top : 0;
-    int32_t last = surface_only ? bottom : tank.diameter - 1;
+    int32_t last = surface_only ? bottom : tank.height - 1;
     lv_color_t sky = lv_color_hex(tank.palette->sky);
     lv_color_t rim = lv_color_hex(tank.palette->rim);
     lv_color_t shallow = lv_color_hex(tank.palette->shallow);
@@ -111,9 +120,9 @@ static void paint_water(bool surface_only)
     for (int32_t row = first; row <= last; ++row) {
         uint16_t *dest = lv_draw_buf_goto_xy(tank.water_buffer, 0, row);
         float offset = row + .5f - mid;
-        float outer = sqrtf((mid + .5f) * (mid + .5f) - offset * offset);
-        float inner = sqrtf(fmaxf(0, (mid - .5f) * (mid - .5f) - offset * offset));
-        float depth = clamp((row + .5f - line) / (tank.diameter - line), 0, 1);
+        float outer = tank.rectangular ? mid + 1 : sqrtf((mid + .5f) * (mid + .5f) - offset * offset);
+        float inner = tank.rectangular ? outer : sqrtf(fmaxf(0, (mid - .5f) * (mid - .5f) - offset * offset));
+        float depth = clamp((row + .5f - line) / (tank.height - line), 0, 1);
         lv_color_t water = lv_color_mix(deep, shallow, (uint8_t)(255 * depth));
         uint16_t wet = lv_color_to_u16(water);
         bool wave_band = row >= top && row <= bottom;
@@ -124,8 +133,7 @@ static void paint_water(bool surface_only)
             } else if (!wave_band && side < inner) {
                 dest[column] = wet;
             } else {
-                float radial = mid - sqrtf(side * side + offset * offset);
-                float coverage = clamp(radial + .5f, 0, 1);
+                float coverage = tank.rectangular ? 1 : clamp(mid + .5f - sqrtf(side * side + offset * offset), 0, 1);
                 lv_color_t color = water;
                 if (wave_band) {
                     float wave = line + amplitude * sinf((column + .5f) * .029f / scale + tank.wave);
@@ -221,6 +229,7 @@ static void draw_mascot(lv_event_t *event)
 
 static float swim_width(float depth)
 {
+    if (tank.rectangular) return swim_radius;
     float offset = depth - center;
     return sqrtf(fmaxf(0, swim_radius * swim_radius - offset * offset));
 }
@@ -254,6 +263,11 @@ static void move_mascot(float ceiling, float mobility, float step)
     float projection = offset_x * direction_x + offset_y * direction_y;
     float wall = -projection + sqrtf(fmaxf(0, projection * projection + swim_radius * swim_radius -
                                           offset_x * offset_x - offset_y * offset_y));
+    if (tank.rectangular) {
+        float side = direction_x == 0 ? INFINITY : (copysignf(swim_radius, direction_x) - offset_x) / direction_x;
+        float floor = direction_y <= 0 ? INFINITY : (floor_y - tank.y) / direction_y;
+        wall = fminf(side, floor);
+    }
     float surface = direction_y < 0 ? (ceiling - tank.y) / direction_y : INFINITY;
     float edge = fmaxf(0, fminf(wall, surface));
     float travel = fminf(distance, edge);
@@ -284,7 +298,7 @@ static void animate(lv_timer_t *timer)
     move_mascot(ceiling, mobility, step);
     float x = center + (tank.x - center) * mobility;
     float y = floor_y + (tank.y - floor_y) * mobility;
-    lv_obj_set_pos(tank.mascot, pixels(x) - tank.sprite_size / 2, pixels(y) - tank.sprite_size / 2);
+    lv_obj_set_pos(tank.mascot, pixels(x) - tank.sprite_size / 2, rows(y) - tank.sprite_size / 2);
     lv_obj_invalidate(tank.mascot);
 
     if (!tank.syncing && tank.water_buffer && ++tank.frames % 3 == 0) {
@@ -292,12 +306,14 @@ static void animate(lv_timer_t *timer)
         paint_water(true);
         lv_area_t band;
         lv_obj_get_coords(tank.water, &band);
-        band.y2 = band.y1 + pixels(tank.line + 7);
-        band.y1 += pixels(tank.line - 7);
-        float edge = fmaxf(0, fabsf(tank.line - center) - 7);
-        float half = sqrtf(center * center - edge * edge);
-        band.x2 = band.x1 + pixels(center + half);
-        band.x1 += pixels(center - half);
+        band.y2 = band.y1 + rows(tank.line + 7);
+        band.y1 += rows(tank.line - 7);
+        if (!tank.rectangular) {
+            float edge = fmaxf(0, fabsf(tank.line - center) - 7);
+            float half = sqrtf(center * center - edge * edge);
+            band.x2 = band.x1 + pixels(center + half);
+            band.x1 += pixels(center - half);
+        }
         lv_obj_invalidate_area(tank.water, &band);
     }
 }
@@ -316,6 +332,8 @@ void quota_aquarium_create(lv_obj_t *page, lv_obj_t *pager, const quota_aquarium
 {
     tank.palette = palette;
     tank.diameter = lv_display_get_horizontal_resolution(lv_obj_get_display(page));
+    tank.height = lv_display_get_vertical_resolution(lv_obj_get_display(page));
+    tank.rectangular = tank.diameter != tank.height;
     tank.page = page;
     tank.pager = pager;
     tank.x = center;
@@ -325,14 +343,14 @@ void quota_aquarium_create(lv_obj_t *page, lv_obj_t *pager, const quota_aquarium
     tank.sprite_size = pixels(82);
     tank.water = lv_canvas_create(page);
     lv_obj_remove_flag(tank.water, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-    tank.water_buffer = lv_draw_buf_create(tank.diameter, tank.diameter, LV_COLOR_FORMAT_RGB565, LV_STRIDE_AUTO);
+    tank.water_buffer = lv_draw_buf_create(tank.diameter, tank.height, LV_COLOR_FORMAT_RGB565, LV_STRIDE_AUTO);
     if (tank.water_buffer) {
         paint_water(false);
         lv_canvas_set_draw_buf(tank.water, tank.water_buffer);
     }
     lv_obj_move_background(tank.water);
     tank.mascot = drawing(page, tank.sprite_size, draw_mascot);
-    lv_obj_set_pos(tank.mascot, pixels(tank.x) - tank.sprite_size / 2, pixels(tank.y) - tank.sprite_size / 2);
+    lv_obj_set_pos(tank.mascot, pixels(tank.x) - tank.sprite_size / 2, rows(tank.y) - tank.sprite_size / 2);
     tank.last_frame = lv_tick_get();
     lv_timer_create(animate, 50, NULL);
 }

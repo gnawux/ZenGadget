@@ -36,6 +36,8 @@ static const dashboard_palette_t *palette;
 
 static struct {
     int32_t diameter;
+    int32_t height;
+    bool portrait;
     unsigned scenario;
     uint32_t started_at;
     void (*request_refresh)(void);
@@ -69,7 +71,7 @@ static int32_t scaled(int32_t design_px)
 
 static void place(lv_obj_t *obj, int32_t center_x, int32_t center_y)
 {
-    lv_obj_align(obj, LV_ALIGN_CENTER, scaled(center_x - 240), scaled(center_y - 240));
+    lv_obj_align(obj, LV_ALIGN_CENTER, scaled(center_x - 240), (center_y - 240) * ui.height / 480);
 }
 
 static lv_obj_t *label(lv_obj_t *parent, const char *text, const lv_font_t *font, uint32_t color,
@@ -100,15 +102,26 @@ static void create_battery(void)
     ui.battery = lv_obj_create(ui.screen);
     lv_obj_remove_style_all(ui.battery);
     lv_obj_remove_flag(ui.battery, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_size(ui.battery, scaled(44), scaled(106));
-    place(ui.battery, 427, 249);
-
-    lv_obj_t *cap = battery_block(ui.battery, 7, 4, palette->secondary);
-    lv_obj_align(cap, LV_ALIGN_TOP_MID, 0, 0);
-    lv_obj_t *track = battery_block(ui.battery, 13, 71, 0x263746);
-    lv_obj_align(track, LV_ALIGN_TOP_MID, 0, scaled(6));
-    ui.battery_fill = battery_block(track, 13, 0, 0x84D6C2);
-    lv_obj_align(ui.battery_fill, LV_ALIGN_BOTTOM_MID, 0, 0);
+    lv_obj_t *track;
+    if (ui.portrait) {
+        lv_obj_set_size(ui.battery, scaled(74), scaled(57));
+        place(ui.battery, 426, 94);
+        track = battery_block(ui.battery, 56, 19, 0x263746);
+        lv_obj_align(track, LV_ALIGN_TOP_LEFT, scaled(5), 0);
+        lv_obj_t *cap = battery_block(ui.battery, 5, 8, palette->secondary);
+        lv_obj_align(cap, LV_ALIGN_TOP_LEFT, scaled(63), scaled(5));
+        ui.battery_fill = battery_block(track, 0, 19, 0x84D6C2);
+        lv_obj_align(ui.battery_fill, LV_ALIGN_LEFT_MID, 0, 0);
+    } else {
+        lv_obj_set_size(ui.battery, scaled(44), scaled(106));
+        place(ui.battery, 427, 249);
+        lv_obj_t *cap = battery_block(ui.battery, 7, 4, palette->secondary);
+        lv_obj_align(cap, LV_ALIGN_TOP_MID, 0, 0);
+        track = battery_block(ui.battery, 13, 71, 0x263746);
+        lv_obj_align(track, LV_ALIGN_TOP_MID, 0, scaled(6));
+        ui.battery_fill = battery_block(track, 13, 0, 0x84D6C2);
+        lv_obj_align(ui.battery_fill, LV_ALIGN_BOTTOM_MID, 0, 0);
+    }
 
     ui.battery_charge = lv_label_create(track);
     lv_label_set_text(ui.battery_charge, LV_SYMBOL_CHARGE);
@@ -120,8 +133,8 @@ static void create_battery(void)
     lv_obj_set_style_pad_hor(ui.battery_charge, scaled(2), 0);
     lv_obj_align(ui.battery_charge, LV_ALIGN_CENTER, 0, 0);
     ui.battery_percent = lv_label_create(ui.battery);
-    lv_obj_set_style_text_font(ui.battery_percent, LV_FONT_DEFAULT, 0);
-    lv_obj_align(ui.battery_percent, LV_ALIGN_TOP_MID, 0, scaled(82));
+    lv_obj_set_style_text_font(ui.battery_percent, ui.portrait ? &lv_font_montserrat_20 : LV_FONT_DEFAULT, 0);
+    lv_obj_align(ui.battery_percent, LV_ALIGN_TOP_MID, 0, scaled(ui.portrait ? 24 : 82));
 }
 
 void dashboard_set_battery(int percent, bool charging)
@@ -135,7 +148,8 @@ void dashboard_set_battery(int percent, bool charging)
     bool low = percent <= 20;
     lv_color_t fill = lv_color_hex(low ? 0xFF6875 : 0x84D6C2);
     lv_obj_set_style_bg_color(ui.battery_fill, fill, 0);
-    lv_obj_set_height(ui.battery_fill, (scaled(71) * percent + 50) / 100);
+    if (ui.portrait) lv_obj_set_width(ui.battery_fill, (scaled(56) * percent + 50) / 100);
+    else lv_obj_set_height(ui.battery_fill, (scaled(71) * percent + 50) / 100);
     lv_label_set_text_fmt(ui.battery_percent, "%d%%", percent);
     lv_obj_set_style_text_color(ui.battery_percent, low ? fill : lv_color_hex(palette->foreground), 0);
     if (charging) lv_obj_remove_flag(ui.battery_charge, LV_OBJ_FLAG_HIDDEN);
@@ -151,7 +165,7 @@ static void page_heading(lv_obj_t *page, const char *title, int32_t center_y)
     lv_obj_set_flex_flow(heading, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(heading, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(heading, scaled(8), 0);
-    place(heading, 240, center_y);
+    place(heading, ui.portrait ? 222 : 240, ui.portrait ? 94 : center_y);
 
     lv_obj_t *logo = lv_image_create(heading);
     lv_image_set_src(logo, &zenmux_logo);
@@ -341,7 +355,7 @@ static lv_obj_t *make_page(lv_obj_t *pager, unsigned index)
     lv_obj_t *scenario_button = lv_button_create(page);
     lv_obj_remove_style_all(scenario_button);
     lv_obj_set_size(scenario_button, scaled(240), scaled(44));
-    place(scenario_button, 240, index == 0 ? 47 : 76);
+    place(scenario_button, 240, ui.portrait || index == 0 ? 47 : 76);
     lv_obj_add_event_cb(scenario_button, next_scenario, LV_EVENT_SHORT_CLICKED, NULL);
     if (ui.request_setup) lv_obj_add_event_cb(scenario_button, hold_status, LV_EVENT_LONG_PRESSED, NULL);
     ui.scenario_labels[index] = lv_label_create(scenario_button);
@@ -356,7 +370,7 @@ static lv_obj_t *make_page(lv_obj_t *pager, unsigned index)
         lv_obj_set_style_radius(marker, LV_RADIUS_CIRCLE, 0);
         lv_obj_set_style_bg_opa(marker, LV_OPA_COVER, 0);
         lv_obj_set_style_bg_color(marker, lv_color_hex(dot == index ? palette->foreground : palette->grid), 0);
-        place(marker, 222 + (int32_t)dot * 18, index == 0 ? 457 : 414);
+        place(marker, 222 + (int32_t)dot * 18, ui.portrait || index == 0 ? 457 : 414);
     }
     return page;
 }
@@ -385,7 +399,7 @@ static void create_trend(lv_obj_t *page)
 {
     page_heading(page, "REQUESTS\nLAST 24H", 120);
     ui.chart = lv_chart_create(page);
-    lv_obj_set_size(ui.chart, scaled(316), scaled(144));
+    lv_obj_set_size(ui.chart, scaled(ui.portrait ? 406 : 316), scaled(ui.portrait ? 220 : 144));
     place(ui.chart, 240, 226);
     lv_obj_remove_flag(ui.chart, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_style_pad_all(ui.chart, scaled(6), 0);
@@ -400,14 +414,16 @@ static void create_trend(lv_obj_t *page)
     ui.series = lv_chart_add_series(ui.chart, lv_color_hex(palette->chart), LV_CHART_AXIS_PRIMARY_Y);
     ui.chart_missing = label(page, "No request data", &lv_font_montserrat_26, palette->secondary, 240, 226);
     ui.chart_range = label(page, "", &lv_font_montserrat_20, palette->secondary, 240, 316);
-    ui.total = label(page, "", &lv_font_montserrat_20, palette->foreground, 154, 361);
-    ui.peak = label(page, "", &lv_font_montserrat_20, palette->foreground, 318, 361);
+    ui.total = label(page, "", &lv_font_montserrat_20, palette->foreground, ui.portrait ? 130 : 154, 361);
+    ui.peak = label(page, "", &lv_font_montserrat_20, palette->foreground, ui.portrait ? 350 : 318, 361);
 }
 
 void dashboard_create_live(lv_display_t *display, void (*request_refresh)(void))
 {
     ui.request_refresh = request_refresh;
     ui.diameter = lv_display_get_horizontal_resolution(display);
+    ui.height = lv_display_get_vertical_resolution(display);
+    ui.portrait = ui.height > ui.diameter;
     palette = ui.diameter == 480 ? &day : &night;
     ui.screen = lv_display_get_screen_active(display);
     lv_obj_t *pager = lv_tileview_create(ui.screen);

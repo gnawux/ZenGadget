@@ -5,6 +5,11 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
+#ifdef ZENGADGET_AMOLED_1_8_V2
+lv_display_t *board_start_portrait_display(lv_indev_t **touch);
+void board_start_auto_rotation(lv_indev_t *touch);
+#endif
+
 enum {
     AXP2101_ADDRESS = 0x34,
     AXP2101_STATUS = 0x00,
@@ -16,14 +21,31 @@ enum {
     BATTERY_I2C_TIMEOUT_MS = 20,
 };
 
+static bool lock_display(uint32_t timeout_ms)
+{
+#ifdef ZENGADGET_AMOLED_1_8_V2
+    return bsp_display_lock(timeout_ms);
+#else
+    return bsp_display_lock(timeout_ms) == ESP_OK;
+#endif
+}
+
 void board_show_dashboard(void (*create)(lv_display_t *))
 {
+#ifdef ZENGADGET_AMOLED_1_8_V2
+    lv_indev_t *touch = NULL;
+    lv_display_t *display = board_start_portrait_display(&touch);
+#else
     lv_display_t *display = bsp_display_start();
+#endif
     ESP_ERROR_CHECK(display ? ESP_OK : ESP_FAIL);
-    ESP_ERROR_CHECK(bsp_display_lock(UINT32_MAX));
+    ESP_ERROR_CHECK(lock_display(UINT32_MAX) ? ESP_OK : ESP_FAIL);
     create(display);
     bsp_display_unlock();
     ESP_ERROR_CHECK(bsp_display_brightness_set(35));
+#ifdef ZENGADGET_AMOLED_1_8_V2
+    board_start_auto_rotation(touch);
+#endif
 }
 
 static bool read_battery(i2c_master_dev_handle_t device, int *percent, bool *charging)
@@ -70,7 +92,7 @@ void board_monitor_battery(void (*update)(int percent, bool charging))
         else if (failures < 3) ++failures;
         if ((failures == 0 || failures == 3) &&
             (percent != displayed_percent || charging != displayed_charging) &&
-            bsp_display_lock(100) == ESP_OK) {
+            lock_display(100)) {
             update(percent, charging);
             bsp_display_unlock();
             displayed_percent = percent;

@@ -51,7 +51,7 @@ static void finish_refresh(void)
 
 int main(int argc, char **argv)
 {
-    int32_t diameter = 480;
+    int32_t width = 480, height = 480;
     const char *title = "ZenGadget | 2.8C LCD (480 x 480)";
     bool live = false;
     bool selected_board = false;
@@ -62,11 +62,16 @@ int main(int argc, char **argv)
             selected_board = true;
         } else if (!selected_board && (strcmp(argv[index], "amoled-1.75c") == 0 ||
                                       strcmp(argv[index], "amoled-1.75b") == 0)) {
-            diameter = 466;
-            title = "ZenGadget | 1.75C AMOLED (466 x 466)";
+            width = height = 466;
+            title = "ZenGadget | 1.75-inch AMOLED (466 x 466)";
+            selected_board = true;
+        } else if (!selected_board && strcmp(argv[index], "amoled-1.8-v2") == 0) {
+            width = 368;
+            height = 448;
+            title = "ZenGadget | 1.8-inch AMOLED V2 (368 x 448)";
             selected_board = true;
         } else {
-            fprintf(stderr, "Usage: %s [lcd-2.8c|amoled-1.75c|amoled-1.75b] [--live]\n", argv[0]);
+            fprintf(stderr, "Usage: %s [lcd-2.8c|amoled-1.75c|amoled-1.75b|amoled-1.8-v2] [--live]\n", argv[0]);
             return EXIT_FAILURE;
         }
     }
@@ -84,7 +89,7 @@ int main(int argc, char **argv)
 
     SDL_SetMainReady();
     lv_init();
-    lv_display_t *display = lv_sdl_window_create(diameter, diameter);
+    lv_display_t *display = lv_sdl_window_create(width, height);
     if (!display) {
         fprintf(stderr, "Could not open the simulator window: %s\n", SDL_GetError());
         return EXIT_FAILURE;
@@ -101,6 +106,7 @@ int main(int argc, char **argv)
         dashboard_create_live(display, request_refresh);
     } else {
         dashboard_create(display);
+        if (height > width) dashboard_set_battery(62, false);
     }
 
     while (true) {

@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 
 set(ZENGADGET_BOARD "" CACHE STRING "ZenGadget board profile")
-set(zengadget_boards lcd-2.8c amoled-1.75c amoled-1.75b)
+set(zengadget_boards lcd-2.8c amoled-1.75c amoled-1.75b amoled-1.8-v2)
 set_property(CACHE ZENGADGET_BOARD PROPERTY STRINGS ${zengadget_boards})
 
 if(NOT ZENGADGET_BOARD IN_LIST zengadget_boards)

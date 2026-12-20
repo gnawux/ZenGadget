@@ -24,7 +24,7 @@ cmake --build firmware/build/simulator --parallel
 open -n firmware/build/simulator/zengadget_simulator.app --args lcd-2.8c
 ```
 
-Use `amoled-1.75c` or `amoled-1.75b` for the 466 × 466 layout. On systems without macOS app bundles, run the `zengadget_simulator` executable with the same argument. Drag the mouse horizontally to swipe, and click `MOCK` to change the scenario. This runs the same dashboard code natively, not the ESP32 firmware image, so it does not validate the board's display or touch drivers.
+Use `amoled-1.75c` or `amoled-1.75b` for the 466 × 466 layout, or `amoled-1.8-v2` for the 368 × 448 portrait layout. On systems without macOS app bundles, run the `zengadget_simulator` executable with the same argument. Drag the mouse horizontally to swipe, and click `MOCK` to change the scenario. This runs the same dashboard code natively, not the ESP32 firmware image, so it does not validate the board's display, touch, or IMU drivers.
 
 ### Live ZenMux data (desktop only)
 
@@ -44,17 +44,19 @@ From the repository root, build the opt-in profile with ESP-IDF v5.5.6 active:
 
 ```sh
 cd firmware
-board=lcd-2.8c  # or amoled-1.75c or amoled-1.75b
+board=lcd-2.8c  # or amoled-1.75c, amoled-1.75b, amoled-1.8-v2
 idf.py -B "build/$board-live" \
   -D "SDKCONFIG=$PWD/build/$board-live/sdkconfig" \
   -D "ZENGADGET_BOARD=$board" -D ZENGADGET_USB_LIVE=ON build
 ```
 
-For the first flash (and when later restoring the offline profile), use a full `flash`, not `app-flash`: the two profiles have different partition tables. Close any serial monitor, connect the board directly over USB, and wait for `USB SETUP`. In an interactive terminal that already exports `ZENMUX_PLATFORM_KEY`, run from `firmware/` (use your actual USB port):
+Use a full `flash` when switching between offline and live profiles, or when first installing the encrypted-storage profile: their partition tables differ. For subsequent updates with the same partition table and HMAC key slot, use `app-flash` to leave the saved configuration intact. Close any serial monitor, connect the board directly over USB, and wait for `USB SETUP`. In an interactive terminal that already exports `ZENMUX_PLATFORM_KEY`, run from `firmware/` (use your actual USB port):
 
 ```sh
 python provision_usb_live.py /dev/cu.usbmodem2101
 ```
+
+If that terminal already uses the ESP-IDF Python virtual environment, do not reactivate it when switching boards. For USB setup alone, check that the current Python can load pySerial with `python -c 'import serial'`.
 
 Enter the 2.4 GHz WPA2 hotspot name and password at the prompts. The password is hidden. The script sends the credentials and the host's current time over USB, so set the host clock correctly. By default, credentials stay in board RAM and a reboot requires provisioning again. Once provisioned, the board can run on battery without USB.
 
@@ -67,7 +69,11 @@ The board refreshes all three pages immediately and then once per minute. The Qu
 
 The live firmware sets cJSON's allocator before starting the network worker. Response trees use PSRAM without falling back to internal RAM, leaving internal memory available for Wi-Fi. If a tree cannot be allocated, that response is treated as a failed read.
 
-On the 1.75C and 1.75-B AMOLED boards, the right edge shows the battery percentage from the onboard AXP2101 on all three pages, including offline mode. The meter turns red at 20% or below, and a lightning bolt means the battery is actively charging. The meter is hidden when no battery reading is available, including when no battery is installed. The 2.8C layout is unchanged.
+The AMOLED boards show the battery percentage from the onboard AXP2101 on all three pages, including offline mode. The round boards use a vertical meter at the right edge; the 1.8 V2 uses a compact horizontal meter to the right of the title. The meter turns red at 20% or below, and a lightning bolt means the battery is actively charging. The meter is hidden when no battery reading is available, including when no battery is installed.
+
+On the 1.8 V2, the QMI8658's X axis determines which way is up in portrait, independent of how the board was held at boot. Holding it upside down for about half a second rotates the whole dashboard and touch coordinates by 180°. Laying it flat or turning it sideways leaves the current orientation unchanged. It does not rotate during a touch gesture.
+
+For a 1.8 V2 rotation diagnostic build, add `-D ZENGADGET_ROTATION_DIAGNOSTICS=ON` to log the measured acceleration and orientation decision about once per second. The default logs only orientation changes.
 
 ### Remember live configuration (opt-in)
 
@@ -107,7 +113,7 @@ Use ESP-IDF **v5.5.6**. From the repository root, with that environment active:
 
 ```sh
 cd firmware
-board=lcd-2.8c  # or amoled-1.75c or amoled-1.75b
+board=lcd-2.8c  # or amoled-1.75c, amoled-1.75b, amoled-1.8-v2
 idf.py -B "build/$board" \
   -D "SDKCONFIG=$PWD/build/$board/sdkconfig" \
   -D "ZENGADGET_BOARD=$board" reconfigure build
@@ -118,14 +124,16 @@ idf.py -B "build/$board" \
 | `lcd-2.8c` | Waveshare ESP32-S3-Touch-LCD-2.8C | `esp32s3` | 16 MB |
 | `amoled-1.75c` | Waveshare ESP32-S3-Touch-AMOLED-1.75C | `esp32s3` | 32 MB |
 | `amoled-1.75b` | Waveshare ESP32-S3-Touch-AMOLED-1.75-B | `esp32s3` | 16 MB |
+| `amoled-1.8-v2` | Waveshare ESP32-S3-Touch-AMOLED-1.8 V2 (CO5300 / CST820) | `esp32s3` | 16 MB |
 
 The 1.75-B and 1.75C images are not interchangeable: their display and touch reset pins differ, and they use separate Waveshare BSPs.
+The 1.8 profile targets the board labeled **1.8 inch AMOLED V2**. The V1 SH8601 / FT3168 combination is not validated by this profile.
 
 Keep a separate build directory and generated `sdkconfig` for each profile. If you previously built the log-only baseline, move its generated `sdkconfig` aside once so the build can apply the new PSRAM and LVGL defaults. Build the profiles sequentially: their dependency locks are separate, but they share the `managed_components` download directory.
 
-The application image is `build/<profile>/zengadget.bin`. To flash and monitor, use the same profile and configuration arguments with `-p PORT reconfigure flash monitor`. Start with the [hardware checklist](../hardware/supported-boards.md#on-device-acceptance-checklist). Display output, touch alignment, and sustained operation still need physical validation.
+The application image is `build/<profile>/zengadget.bin`. To flash and monitor, use the same profile and configuration arguments with `-p PORT reconfigure flash monitor`. See the [hardware checklist](../hardware/supported-boards.md#on-device-acceptance-checklist) for verified behavior and remaining on-device checks.
 
-The AMOLED boards share the display startup wrapper and AXP2101 monitor, with Waveshare BSP 3.0.1 for the 1.75C and 3.0.2 for the 1.75-B. The 2.8C uses the ST7701 initialization values and RGB timings from Waveshare, with Espressif's GT911 driver and LVGL adapter.
+The AMOLED boards share the AXP2101 monitor. The round boards use Waveshare BSP 3.0.1 for the 1.75C and 3.0.2 for the 1.75-B. The 1.8 V2 uses BSP 2.0.3 to initialize its panel and touch, and registers the QSPI panel with the SPI LVGL port so refreshes wait for transfer completion. The 2.8C uses the ST7701 initialization values and RGB timings from Waveshare, with Espressif's GT911 driver and LVGL adapter.
 
 ## Vendor demo baseline
 

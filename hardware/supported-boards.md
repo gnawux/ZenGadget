@@ -1,6 +1,6 @@
 # Supported hardware targets
 
-ZenGadget builds for the original 2.8C and 1.75C prototypes and the 1.75-B. Specs are from Waveshare, not measurements of the units ordered.
+ZenGadget builds for the original 2.8C and 1.75C prototypes, the 1.75-B, and the 1.8 AMOLED V2. Specs are from Waveshare, not measurements of the units ordered.
 
 | Spec | Desk display | Portable display |
 | --- | --- | --- |
@@ -16,11 +16,14 @@ ZenGadget builds for the original 2.8C and 1.75C prototypes and the 1.75-B. Spec
 
 The **ESP32-S3-Touch-AMOLED-1.75-B (SKU 31262)** is the standard 1.75 board with a protective case and an 8 Ω, 2 W speaker. It has a 466 × 466 CO5300/CST9217 display, 8 MB PSRAM, 16 MB flash, a microSD slot, and an AXP2101 with a 3.7 V battery connector. Waveshare does not list a battery in the package. Use the separate `amoled-1.75b` profile: display/touch reset are GPIO39/GPIO40 on the B and GPIO1/GPIO2 on the C.
 
+The **ESP32-S3-Touch-AMOLED-1.8 V2** is a 368 × 448 portrait AMOLED with CO5300/QSPI display, CST820/I²C touch, ESP32-S3R8, 8 MB PSRAM, 16 MB flash, AXP2101 and QMI8658. SKU 29957 includes the 3.7 V battery. Use `amoled-1.8-v2` and check the V2 label on the back; the earlier V1 uses a different display and touch pair.
+
 Sources and bring-up examples:
 
 - **2.8C:** [specifications, outline drawing and package](https://www.waveshare.com/esp32-s3-touch-lcd-2.8c.htm?sku=29086) · [pinout and ESP-IDF examples](https://www.waveshare.com/wiki/ESP32-S3-Touch-LCD-2.8C).
 - **1.75C:** [specifications, outline drawing and package](https://www.waveshare.com/esp32-s3-touch-amoled-1.75c.htm?sku=33691) · [hardware and battery installation](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75C) · [ESP-IDF examples](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75C/ESP-IDF).
 - **1.75-B:** [specifications, outline drawing and package](https://www.waveshare.com/esp32-s3-touch-amoled-1.75.htm?sku=31262) · [hardware and ESP-IDF examples](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75).
+- **1.8 V2:** [specifications and revision identification](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.8) · [ESP-IDF examples](https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-1.8).
 
 ## Firmware split
 
@@ -36,3 +39,5 @@ Sources and bring-up examples:
 - [ ] **2.8C:** Run from desk USB power at the intended low brightness; check for flicker or resets while paging and refreshing mock data. Measure mounting points, rear clearance and USB cable exit before designing the stand.
 - [ ] **AMOLED boards:** Install the battery per the vendor guide if supplied separately. Check USB charging, operation unplugged, idle dim/sleep and wake. Record brightness, Wi-Fi and refresh settings when measuring runtime.
 - [x] **1.75-B:** Flash the 16 MB live profile, initialize encrypted storage, and confirm an encrypted configuration save and a successful ZenMux sync over Wi-Fi.
+- [x] **1.8 V2:** Boot the dashboard, confirm 0°/180° rotation including an upside-down restart, and confirm an encrypted configuration save and successful ZenMux sync.
+- [ ] **1.8 V2:** Check all four screen edges, touch and swipes at both orientations, flat and sideways stability, battery and charge indication, and Wi-Fi reconnection after a full power cycle.
