@@ -12,8 +12,8 @@ Both clips were filmed on the 1.75-inch AMOLED prototype. Select a thumbnail to 
 
 | Offline quota aquarium | Live ZenMux dashboard |
 | --- | --- |
-| [![The octopus swimming below the waterline at 68% remaining](docs/media/aquarium-offline.jpg)](docs/media/aquarium-offline.mp4) | [![The live dashboard showing its 24-hour request chart](docs/media/dashboard-live.jpg)](docs/media/dashboard-live.mp4) |
-| [Watch the 25-second demo](docs/media/aquarium-offline.mp4): tap through mock quota levels, from a full tank to a nearly dry one. | [Watch the 14-second demo](docs/media/dashboard-live.mp4): swipe from live quota to PayGo balance and the 24-hour request chart. |
+| [![The octopus swimming below the waterline at 68% remaining](docs/media/aquarium-offline.jpg)](https://github.com/gnawux/ZenGadget/releases/download/media-v1/aquarium-offline.mp4) | [![The live dashboard showing its 24-hour request chart](docs/media/dashboard-live.jpg)](https://github.com/gnawux/ZenGadget/releases/download/media-v1/dashboard-live.mp4) |
+| [Watch the 25-second demo](https://github.com/gnawux/ZenGadget/releases/download/media-v1/aquarium-offline.mp4): tap through mock quota levels, from a full tank to a nearly dry one. | [Watch the 14-second demo](https://github.com/gnawux/ZenGadget/releases/download/media-v1/dashboard-live.mp4): swipe from live quota to PayGo balance and the 24-hour request chart. |
 
 See the [round-screen design sketches](docs/round-screen-concept.md) for the original layout concepts.
 

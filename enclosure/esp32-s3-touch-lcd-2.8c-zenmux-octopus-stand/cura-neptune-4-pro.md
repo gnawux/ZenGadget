@@ -2,6 +2,8 @@
 
 首次试印建议用 **0.4 mm 喷嘴、0.2 mm 层高、25% 直线填充、仅从打印平台生成树状支撑**。整件直立打印，六脚着地，圆环朝上。
 
+项目 Release 收录了 Cura 5.14.1 的零件走线参考，文件头记录层高 0.2 mm。[下载 Cura G-code](https://github.com/gnawux/ZenGadget/releases/download/media-v1/stand-neptune-4-pro-cura.zip)
+
 ## 导入模型
 
 1. 在 Cura 的打印机列表中选择 **ELEGOO NEPTUNE 4 Pro**。首次使用时，在“添加打印机”中展开 ELEGOO，选中对应机型。本机 UltiMaker Cura 已内置该配置。

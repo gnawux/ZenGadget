@@ -2,6 +2,8 @@
 
 建议首次试印采用 **0.2 mm 层高、25% 直线填充、Tree (auto) / Tree Strong**。本机 OrcaSlicer 2.5.4 已用 [stand.stl](stand.stl) 完成试切，预计用料 **125.9 g**，耗时 **4 小时 34 分钟**。实体打印和拆撑效果待首件验证。
 
+项目 Release 另收录了一份用 Neptune 4 Pro 0.4 mm 喷嘴预设和 Elegoo PLA 导出的切片，文件里预计用料 114.13 g，耗时 4 小时 26 分。[下载 OrcaSlicer G-code](https://github.com/gnawux/ZenGadget/releases/download/media-v1/stand-neptune-4-pro-orcaslicer.zip)
+
 ## 本机试切结果
 
 使用下列 Neptune 4 Pro 机型和 Standard 工艺预设，按表中参数覆盖工艺。试切采用机型默认的 `Elegoo PLA @EN4 Series` 耗材预设，密度 1.25 g/cm³，自动 Brim，独立支撑层高。使用自己的 PLA+ 预设重新切片后，以本盘统计为准。

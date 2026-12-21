@@ -29,6 +29,15 @@
 | ELEGOO Neptune 4 Pro | [UltiMaker Cura](cura-neptune-4-pro.md) | 树状，仅从平台生成 | 相对竖直方向 50° | 通用 CuraEngine 5.14.1 已试切，含路径预览 |
 | ELEGOO Neptune 4 Pro | [OrcaSlicer](orcaslicer-neptune-4-pro.md) | Tree Strong，仅从平台生成 | 相对水平面 40° | v2.5.4 已用 Neptune 4 Pro 预设试切，含路径预览 |
 
+### G-code 参考文件
+
+两个 ZIP 各含一份 0.2 mm 层高的原始 G-code，可用于比较走线和支撑。实际打印时，按自己的打印机、喷嘴和耗材从 [stand.stl](stand.stl) 重新切片。
+
+| 切片工具 | 参考文件 | 文件中的预估时间 |
+| --- | --- | --- |
+| Cura 5.14.1 | [Cura G-code](https://github.com/gnawux/ZenGadget/releases/download/media-v1/stand-neptune-4-pro-cura.zip) | 约 3 小时 29 分 |
+| OrcaSlicer 2.5.4 | [OrcaSlicer G-code](https://github.com/gnawux/ZenGadget/releases/download/media-v1/stand-neptune-4-pro-orcaslicer.zip) | 4 小时 26 分 |
+
 ## 切片与网格检查
 
 用 [stand.stl](stand.stl) 试切片，按毫米、100% 比例导入，六脚朝下。宽、深、高应为 **123.56 × 107.88 × 167.77 mm**。Blender 场景单位为毫米，主体缩放为 (1, 1, 1)。STL 只含支架，贴合弧、眼睛与主体已合并。用 Blender 再次导出时只选主体，关闭 Scene Unit，以模型坐标直接写入毫米数值。

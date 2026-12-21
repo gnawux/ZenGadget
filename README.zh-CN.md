@@ -12,8 +12,8 @@ ZenGadget 是一个 ESP32 桌面小摆件原型，用来一眼看清 [ZenMux](ht
 
 | 离线额度鱼缸 | ZenMux 联网仪表盘 |
 | --- | --- |
-| [![剩余额度 68%，小章鱼在水里游动](docs/media/aquarium-offline.jpg)](docs/media/aquarium-offline.mp4) | [![联网仪表盘显示过去 24 小时的调用曲线](docs/media/dashboard-live.jpg)](docs/media/dashboard-live.mp4) |
-| [看 25 秒演示](docs/media/aquarium-offline.mp4)：点按切换模拟额度，看看满水和快干时的小章鱼。 | [看 14 秒演示](docs/media/dashboard-live.mp4)：左右滑动查看真实额度、PayGo 余额和过去 24 小时的调用曲线。 |
+| [![剩余额度 68%，小章鱼在水里游动](docs/media/aquarium-offline.jpg)](https://github.com/gnawux/ZenGadget/releases/download/media-v1/aquarium-offline.mp4) | [![联网仪表盘显示过去 24 小时的调用曲线](docs/media/dashboard-live.jpg)](https://github.com/gnawux/ZenGadget/releases/download/media-v1/dashboard-live.mp4) |
+| [看 25 秒演示](https://github.com/gnawux/ZenGadget/releases/download/media-v1/aquarium-offline.mp4)：点按切换模拟额度，看看满水和快干时的小章鱼。 | [看 14 秒演示](https://github.com/gnawux/ZenGadget/releases/download/media-v1/dashboard-live.mp4)：左右滑动查看真实额度、PayGo 余额和过去 24 小时的调用曲线。 |
 
 最初的页面布局见[圆屏设计概念](docs/round-screen-concept.md)。
 

@@ -6,40 +6,55 @@
 
 水位表示当前 **5 小时窗口**的剩余额度。水位越低，ZenMux 小章鱼能游动的空间越小。同一页还显示重置倒计时和 **7 天窗口**的剩余百分比。
 
-*待配实拍 · 一段短视频，从满缸、半缸拍到快干，同时拍到 7 天额度。*
+[![1.75C 离线演示，剩余额度 68%，小章鱼在水里游动](media/aquarium-offline.jpg)](https://github.com/gnawux/ZenGadget/releases/download/media-v1/aquarium-offline.mp4)
+
+[看 25 秒离线鱼缸演示](https://github.com/gnawux/ZenGadget/releases/download/media-v1/aquarium-offline.mp4)，也可以[看两块屏幕在剩余 11% 时的实拍](https://github.com/gnawux/ZenGadget/releases/download/media-v1/lcd-amoled-palette-comparison.jpg)。
 
 ## 白天与夜间配色
 
 2.8C LCD 使用浅蓝背景、较深的蓝色海水和珊瑚粉章鱼。AMOLED 板使用深色背景和白色章鱼。两种配色都适用于离线演示和联网仪表盘。
 
-*待配实拍 · LCD 和 AMOLED 并排，停在同一个额度页。*
+[![深色的 1.75C AMOLED 和装在打印章鱼支架上的浅色 2.8C LCD，两块屏都显示剩余 11%](media/lcd-amoled-palette-comparison.jpg)](https://github.com/gnawux/ZenGadget/releases/download/media-v1/lcd-amoled-palette-comparison.jpg)
+
+两块屏的 5 小时额度都只剩 11%，水位贴近缸底。同一页显示 7 天额度还剩 70%。
 
 ## 屏幕自动旋转
 
 1.8 V2 长方形竖屏倒置时自动翻转 180°。2.16 正方形屏支持四向旋转。1.75C、1.75-B 和 2.8C 圆屏启用实验选项后，以 30° 为一档，支持整圈 12 个钟点方向。旋转后触摸操作会跟随界面方向。1.75-B 和 2.8C 的旋转仍待实机验证。[板卡支持与测试状态](../hardware/supported-boards.md)
 
-*待配实拍 · 分别拍下竖屏倒置、正方形屏转 90°，以及圆屏停在某个钟点方向。*
+| 1.75C 圆形 AMOLED | 1.8 V2 长方形 AMOLED |
+| --- | --- |
+| [![1.75C 圆屏上的倾斜界面](media/amoled-1.75c-rotation.jpg)](https://github.com/gnawux/ZenGadget/releases/download/media-v1/amoled-1.75c-rotation.mp4) | [![1.8 V2 显示正向额度页，标题旁能看到横置电量条](media/amoled-1.8-v2-flip.jpg)](https://github.com/gnawux/ZenGadget/releases/download/media-v1/amoled-1.8-v2-flip.mp4) |
+| [看 1.75C 倾斜时界面自动旋转（15 秒）](https://github.com/gnawux/ZenGadget/releases/download/media-v1/amoled-1.75c-rotation.mp4) | [看倒置后自动翻转 180°（14 秒）](https://github.com/gnawux/ZenGadget/releases/download/media-v1/amoled-1.8-v2-flip.mp4) |
 
 ## 电量与充电提示
 
 有电量读数时，长方形和正方形 AMOLED 屏在右上角、标题旁显示横置电量条，圆形 AMOLED 屏在右侧显示竖置电量条。电量降到 20% 或以下时变红，充电时显示闪电标记。
 
-*待配实拍 · 横置和竖置电量条各一张，其中一块板接电显示闪电。*
+| 1.75C 圆屏 · 右侧竖置 | 2.16 正方形屏 · 右上角横置 |
+| --- | --- |
+| ![1.75C 圆屏右侧的竖电量条显示 93%](media/amoled-1.75c-battery.jpg) | ![2.16 正方形屏右上角的横电量条显示 75%](media/amoled-2.16-battery.jpg) |
+
+[1.8 V2 翻转视频](https://github.com/gnawux/ZenGadget/releases/download/media-v1/amoled-1.8-v2-flip.mp4)里也能看到标题旁的横置电量条。
 
 ## 滑动切换三页数据
 
 左右滑动可以在额度鱼缸、PayGo 余额与账单日费用、调用曲线之间切换。曲线覆盖截至最新上报时的 24 小时，并显示已上报的调用总量和单小时峰值。
 
-*待配实拍 · 从额度页滑到 PayGo 页，再滑到调用曲线页。*
+[![联网版 1.75C 显示过去 24 小时的调用曲线](media/dashboard-live.jpg)](https://github.com/gnawux/ZenGadget/releases/download/media-v1/dashboard-live.mp4)
+
+[看 14 秒联网仪表盘演示](https://github.com/gnawux/ZenGadget/releases/download/media-v1/dashboard-live.mp4)
 
 ## Wi-Fi 联网同步
 
 联网固件每分钟刷新一次 ZenMux 数据，也可以点按状态文字立即刷新。加密保存配置后，板子每次通电会自动连 Wi-Fi，可以脱离电脑独立刷新。[USB 配网指南](../firmware/wifi-setup.zh-CN.md)
 
-*待配实拍 · 板子接充电器启动，联网同步后显示真实额度。*
+[联网仪表盘视频](https://github.com/gnawux/ZenGadget/releases/download/media-v1/dashboard-live.mp4)展示了同步成功后的三页数据。
 
 ## 可 3D 打印的章鱼支架
 
 2.8C 有一个 ZenMux 小章鱼造型的桌面支架。两只腕足托住圆屏，USB-C 数据线沿导线槽从后方引出。[模型与打印说明](../enclosure/esp32-s3-touch-lcd-2.8c-zenmux-octopus-stand/README.md)
 
-*待配实拍 · 打印后装上屏幕，拍一张正面和一张背面。*
+[![五块板的合照，圆形 2.8C LCD 亮着装在打印章鱼支架上，旁边亮着的是正方形 2.16 AMOLED](media/board-lineup-octopus-stand.jpg)](https://github.com/gnawux/ZenGadget/releases/download/media-v1/board-lineup-octopus-stand.jpg)
+
+五块板的合照里，圆形 2.8C LCD 装在打印支架上，由 USB 供电。旁边亮着的正方形 2.16 AMOLED 由电池供电。
