@@ -25,6 +25,12 @@ The 2.8-inch LCD defaults to a daylight theme with a pale blue sky, deeper blue 
 
 The ZenMux octopus holds the LCD above its six feet. A channel behind one arm guides the USB-C cable toward the back of the stand. The raised eyes are modeled for single-color PLA+ printing. [Model and design notes](enclosure/esp32-s3-touch-lcd-2.8c-zenmux-octopus-stand/README.md)
 
+## Kage Stand for the 1.75-Inch AMOLED Displays
+
+![Kage stand with the 1.75C and 1.75-B displays, and with the display removed](enclosure/esp32-s3-touch-amoled-1.75-kage-stand/concept.jpg)
+
+The kneeling Kage ninja cradles the display with both hands. There are two cradle sizes for the original 1.75C and 1.75-B cases, with STL models and OrcaSlicer projects for the Neptune 4 Pro. [Models and print settings](enclosure/esp32-s3-touch-amoled-1.75-kage-stand/README.md)
+
 ## What It Might Show
 
 - Remaining quota and time until reset for the current subscription window, plus the pay-as-you-go (PayGo) balance.
@@ -57,4 +63,4 @@ The three round profiles offer opt-in rotation in 30° steps. The live dashboard
 ## Next Steps
 
 1. Continue testing the [live dashboard](firmware/README.md#live-zenmux-aquarium-over-wi-fi) for billing-day charges and sustained minute-by-minute refresh. The [desktop simulator](firmware/README.md#desktop-simulator) supports manual refresh.
-2. Check the 2.8C during extended desktop use, and check 1.75C charging, runtime, and sleep/wake. Measure the 2.8C to verify the stand fit and the 1.75C before designing its enclosure.
+2. Check the 2.8C during extended desktop use, and check 1.75C charging, runtime, and sleep/wake. Print the stands and test the fit with the 2.8C, 1.75C, and 1.75-B.

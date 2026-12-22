@@ -25,6 +25,12 @@ ZenGadget 是一个 ESP32 桌面小摆件原型，用来一眼看清 [ZenMux](ht
 
 ZenMux 小章鱼用六只触手着地，两只触手举起圆屏。USB-C 数据线沿触手背面的导线槽引到支架后方。立体眼睛可用单色 PLA+ 一体打印。[模型与设计说明](enclosure/esp32-s3-touch-lcd-2.8c-zenmux-octopus-stand/README.md)
 
+## 1.75 吋 AMOLED 的 Kage 忍者支架
+
+![Kage 忍者支架装上 1.75C、空架和装上 1.75-B 的效果图](enclosure/esp32-s3-touch-amoled-1.75-kage-stand/concept.jpg)
+
+Kage 忍者单膝跪地，双手托住圆屏。掌托按 1.75C 和 1.75-B 的原装外壳分别建模，提供 STL 和适用于 Neptune 4 Pro 的 OrcaSlicer 工程。[模型与打印设置](enclosure/esp32-s3-touch-amoled-1.75-kage-stand/README.md)
+
 ## 想显示什么
 
 - 当前订阅窗口的剩余额度和重置倒计时，以及按量付费（PayGo）余额。
@@ -57,4 +63,4 @@ ZenMux 小章鱼用六只触手着地，两只触手举起圆屏。USB-C 数据�
 ## 接下来
 
 1. 继续验证[联网仪表盘](firmware/README.md#live-zenmux-aquarium-over-wi-fi)的账单日费用和持续每分钟刷新；[桌面模拟器](firmware/README.md#desktop-simulator)支持手动刷新。
-2. 测试 2.8C 长时间桌面运行，以及 1.75C 的充电、续航和休眠唤醒。实测 2.8C 以确认支架贴合，量好 1.75C 的尺寸后再设计外壳。
+2. 测试 2.8C 长时间桌面运行，以及 1.75C 的充电、续航和休眠唤醒。打印支架并试装 2.8C、1.75C 和 1.75-B。

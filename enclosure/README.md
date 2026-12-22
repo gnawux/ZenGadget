@@ -9,3 +9,5 @@
 | 适用开发板 | 设计 | 类型 | 文件与指南 |
 | --- | --- | --- | --- |
 | 微雪 ESP32-S3-Touch-LCD-2.8C（SKU 29086） | [ZenMux 章鱼支架](esp32-s3-touch-lcd-2.8c-zenmux-octopus-stand/README.md) | 桌面支架 | [STL](esp32-s3-touch-lcd-2.8c-zenmux-octopus-stand/stand.stl) · [Cura](esp32-s3-touch-lcd-2.8c-zenmux-octopus-stand/cura-neptune-4-pro.md) · [OrcaSlicer](esp32-s3-touch-lcd-2.8c-zenmux-octopus-stand/orcaslicer-neptune-4-pro.md) |
+| 微雪 ESP32-S3-Touch-AMOLED-1.75C（SKU 33691） | [Kage 忍者支架](esp32-s3-touch-amoled-1.75-kage-stand/README.md) | 桌面支架 | [STL](esp32-s3-touch-amoled-1.75-kage-stand/Kage-1.75C.stl) · [OrcaSlicer](esp32-s3-touch-amoled-1.75-kage-stand/Kage-1.75C-Orca.3mf) |
+| 微雪 ESP32-S3-Touch-AMOLED-1.75-B（SKU 31262） | [Kage 忍者支架](esp32-s3-touch-amoled-1.75-kage-stand/README.md) | 桌面支架 | [STL](esp32-s3-touch-amoled-1.75-kage-stand/Kage-1.75-B.stl) · [OrcaSlicer](esp32-s3-touch-amoled-1.75-kage-stand/Kage-1.75-B-Orca.3mf) |
