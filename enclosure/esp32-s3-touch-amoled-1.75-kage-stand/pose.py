@@ -117,10 +117,10 @@ def cloth(a, b, profile, wrinkles, ref=(1, 0, 0), amp=0.5, phase=0, trouser=Fals
     loft(a + (b - a) * x[:, :, None] + X[:, :, None] * u + Y[:, :, None] * v)
 
 
-# tabi soles
-for s, x, y, dx, dy in [(-1, -27, -40, -0.29, -0.957), (1, 3, 6, -0.43, 0.903)]:
+def front_tabi():
+    x, y, dx, dy = -27, -40, -0.29, -0.957
     a = A([x, y, 3.35])
-    b = a + A([dx, dy, 0]) * (14.8 if s < 0 else 12.1)
+    b = a + A([dx, dy, 0]) * 14.8
     axis(
         a,
         b,
@@ -165,17 +165,16 @@ for s, x, y, dx, dy in [(-1, -27, -40, -0.29, -0.957), (1, 3, 6, -0.43, 0.903)]:
             tilt=(-1) ** j * 1.24,
         )
     # The two seams of the front tabi meet along the instep.
-    if s < 0:
-        for sign in [-1, 1]:
-            side = sign * A([-dy, dx, 0])
-            cord(
-                [
-                    a + (b - a) * i + side * r + [0, 0, z]
-                    for i, r, z in [(0.32, 4.77, 1.35), (0.41, 3.68, 2.99), (0.52, 1.95, 3.7), (0.62, 0, 3.67)]
-                ],
-                0.53,
-                ref=(0, 0, 1),
-            )
+    for sign in [-1, 1]:
+        side = sign * A([-dy, dx, 0])
+        cord(
+            [
+                a + (b - a) * i + side * r + [0, 0, z]
+                for i, r, z in [(0.32, 4.77, 1.35), (0.41, 3.68, 2.99), (0.52, 1.95, 3.7), (0.62, 0, 3.67)]
+            ],
+            0.53,
+            ref=(0, 0, 1),
+        )
     cord(
         [
             a + (b - a) * i + [0, 0, z]
@@ -183,10 +182,97 @@ for s, x, y, dx, dy in [(-1, -27, -40, -0.29, -0.957), (1, 3, 6, -0.43, 0.903)]:
         ],
         0.52,
     )
+
+
+# The trailing leg bears on the knee and a tucked forefoot. Sections run
+# from the raised heel down the arch and around the bend to the toe.
+rear_ankle = (11, 13.9, 14.8)
+
+
+def tucked_tabi():
+    backward = unit(A([-0.53, 0.85, 0]))
+    across = A([-backward[1], backward[0], 0])
+    up = A([0, 0, 1])
+    origin = A([*rear_ankle[:2], 0])
+    # Each row gives the sole edge, instep edge and half width in the foot plane.
+    sections = [
+        (2.2, 20.6, 0.1, 20.6, 1.2),
+        (4.3, 20.0, -2.5, 19.6, 3.4),
+        (5.3, 18.4, -4.5, 17.2, 4.45),
+        (5.4, 15.5, -5.4, 14.3, 4.7),
+        (5.05, 12.4, -4.8, 11.9, 4.56),
+        (5.0, 9.2, -3.9, 9.5, 4.8),
+        (5.6, 6.4, -3.2, 7.9, 5.16),
+        (5.7, 4.3, -3.0, 6.85, 5.35),
+        (5.1, 2.55, -3.15, 6.2, 5.45),
+        (3.7, 1.18, -3.75, 5.8, 5.48),
+        (1.5, 0.64, -4.45, 5.51, 5.37),
+        (-1.4, 0.58, -5.25, 5.15, 5.1),
+        (-4.85, 0.61, -6.4, 4.79, 4.47),
+        (-7.4, 0.7, -7.83, 4.22, 3.25),
+        (-8.97, 0.96, -9.0, 3.32, 1.67),
+        (-9.4, 1.36, -9.37, 2.65, 0.7),
+    ]
+    t = np.linspace(0, len(sections) - 1, 101)
+    back, low, front, high, width = PchipInterpolator(np.arange(len(sections)), sections)(t).T
+    sole = origin + np.outer(back, backward) + np.outer(low, up)
+    instep = origin + np.outer(front, backward) + np.outer(high, up)
+    # The toes bend towards the knee as the heel lifts.
+    sole -= np.outer(np.maximum(0, rear_ankle[2] - low) * 0.23, backward)
+    instep -= np.outer(np.maximum(0, rear_ankle[2] - high) * 0.23, backward)
+    normal = np.gradient(sole, axis=0)
+    normal = np.cross(normal, across)
+    normal /= np.linalg.norm(normal, axis=1)[:, None]
+    sideways = np.outer(width, across)
+    angle = np.linspace(0, 2 * pi, 64, endpoint=False)
+    lateral = np.sign(cos(angle)) * abs(cos(angle)) ** 0.82
+    vertical = np.sign(sin(angle)) * abs(sin(angle)) ** 0.73
+    mid = (sole + instep) / 2
+    loft(
+        mid[:, None]
+        + sideways[:, None] * lateral[None, :, None]
+        + (sole - mid)[:, None] * vertical[None, :, None]
+    )
+    # A separate rubber sole turns around the ball of the foot.
+    trim = np.clip((t - 0.4) * 1.2, 0.2, 1)
+    rim = [
+        (0.91, -0.86),
+        (1, -0.24),
+        (0.96, 0.49),
+        (0.73, 1.04),
+        (0, 1.15),
+        (-0.73, 1.04),
+        (-0.96, 0.49),
+        (-1, -0.24),
+        (-0.91, -0.86),
+        (0, -1.1),
+    ]
+    loft(A([sole + sideways * x + normal * (h * trim)[:, None] for x, h in rim]).transpose(1, 0, 2))
+    for offset in (4.1, 5.0, 5.9):
+        u = np.clip(1 - abs(t - offset) / 0.43, 0, 1)
+        idx = np.flatnonzero(abs(t - offset) < 0.65)
+        loft(
+            mid[idx, None]
+            + (1 + 0.11 * u[idx, None, None])
+            * (sideways[idx, None] * lateral[None, :, None] + (sole - mid)[idx, None] * vertical[None, :, None])
+        )
+    cord(instep[t >= 5.8], 0.5, ref=across)
+    # Three low chevrons on the heel and two on the forefoot.
+    surface = PchipInterpolator(t, sole + 1.01 * normal)
+    strip = np.linspace(-0.7, 0.7, 25)
+    for station in (2.0, 2.65, 3.3, 5.98, 6.78):
+        u = station + 0.29 * (1 - abs(strip))
+        line = surface(u) + np.outer(strip * np.interp(u, t, width), across)
+        cord(line, 0.5, ref=backward)
+
+
+front_tabi()
+tucked_tabi()
+
 # rear knee lowered to give a full contact patch
 for s, hip, knee, ank in [
     (-1, (-6, 4, 29.5), (-21, -20.5, 25.4), (-27, -40, 7)),
-    (1, (6, 4, 29.5), (31, -12, 6.35), (3, 6, 7)),
+    (1, (6, 4, 29.5), (31, -12, 6.35), rear_ankle),
 ]:
     a, b = ank, knee
     axis(a, b, [(-0.06, 4.2), (0.1, 4.3), (0.34, 5.1), (0.55, 6.1), (0.68, 6.2), (0.95, 5.5)], fold=0.24)
@@ -402,8 +488,8 @@ for s in [-1, 1]:
             + CENTER
         )
 
-    b = A((24.8, -20.6, 40.3) if s > 0 else (-22.9, -21.5, 42.3)) * SCALE
-    w = wrap([[1.4, depth + 1.9, -1.65]])[0]
+    b = A((25.8, -18.5, 39.45) if s > 0 else (-25, -18.8, 41.2)) * SCALE
+    w = wrap([[-1.25, depth + 4.8, -1.6]])[0]
 
     sleeve = len(verts)
     cloth(
@@ -467,8 +553,11 @@ for s in [-1, 1]:
     start = len(verts)
     d = depth + AXIAL
     ball((0, 1, -2.05), (5.65, d + 1.7, 3.55))
-    ball((0.6, d - 0.9, -1.45), (4.2, 5.1, 3.95))
-    for i, shortening in enumerate((0.5, 0, 0.4, 1.12)):
+    ball((-0.25, d + 0.45, -1.45), (4.49, 6.1, 4.05))
+    # Blend the thumb base into the palm, below the joint and clear of the cuff.
+    ball((3.65, d - 0.52, -1.42), (3.58, 4.33, 3.53))
+    # From the little finger on the inside to the index on the outside.
+    for i, shortening in enumerate((1.12, 0.4, 0, 0.5)):
         x = (i - 1.5) * 2.66
         top = radius - 23.15 - shortening
         sweep(
@@ -483,19 +572,26 @@ for s in [-1, 1]:
             ],
             [1.95, 1.85, 1.79, 1.73, 1.62, 1.36, 0.58],
         )
-    sweep(
-        [
-            (-2.4, d - 0.9, -1.45),
-            (-3.1, d + 1.6, 1),
-            (-3.4, d + 2.1, 4.4),
-            (-2.9, d + 1.95, 7.5),
-            (-2.4, d + 1.88, 9.18),
-            (-2.1, d + 1.8, 10.12),
-            (-2, d + 1.78, 10.48),
-        ],
-        [3.1, 2.92, 2.57, 2.38, 2.16, 1.48, 0.62],
-    )
     verts[start:] = wrap(verts[start:])
+
+    # Positive local angles lead outwards on both hands. Keep the thumb
+    # pad round as it curls around the outside of the rear rim.
+    # Arch the thumb clear of the lower side button on the shallower B case.
+    thumb = wrap(
+        [
+            (2.6, d - 2.7, -2.25),
+            (5.0, d - 1.72, -2.84),
+            (7.35, d - 0.45, -3.68),
+            (9.45, d + 0.76, -3.39),
+            (11.42, d + 1.52, -1.79),
+            (13.0, d + 1.62, 1.12),
+            (14.65, d + 1.54, 3.87),
+            (15.42, d + 1.59, 5.18),
+            (15.87, d + 1.62, 5.94),
+            (16.07, d + 1.62, 6.16),
+        ]
+    )
+    sweep(thumb, [3.22, 3.26, 2.99, 2.68, 2.49, 2.41, 2.36, 1.97, 1.25, 0.49], ref=(0, 1, 0))
 torso = len(verts)
 # full cowl with a V opening
 ball((0, -7, 64), (9.5, 9.45, 7))

@@ -21,6 +21,18 @@ def check_clearance(mesh, model):
     up = np.array([0, sin(LEAN), cos(LEAN)])
     # Slide in parallel to the screen. Include the entire insertion path.
     path = md.Manifold.batch_hull([case, case.translate(up * 90)])
+    # Approximate the lower side key near the outer thumb from the outline drawings.
+    # The angle starts at six o'clock and the depth is relative to the case midplane.
+    angle, offset = (51.5, -2.45) if model == "1.75C" else (55.3, 1.5)
+    button = (
+        md.Manifold.cylinder(1.2, 2.35, 2.35, 72)
+        .translate((0, 0, r - 0.1))
+        .rotate((0, 180 - angle, 0))
+        .translate((0, offset, 0))
+        .rotate((-degrees(LEAN), 0, 0))
+        .translate(CENTER)
+    )
+    button_path = md.Manifold.batch_hull([button, button.translate(up * 90)])
     # Approximate a small straight plug body: 13 wide x 8 thick x 20 long.
     if model == "1.75C":
         plug = md.Manifold.cube([13, 8, 20], True).translate((0, 0, -r - 10))
@@ -28,7 +40,7 @@ def check_clearance(mesh, model):
         plug = md.Manifold.cube([20, 8, 13], True).translate((-r - 10, 0, 0))
     plug = plug.rotate((-degrees(LEAN), 0, 0)).translate(CENTER)
     assert plug.bounding_box()[2] > 0
-    for name, solid in [("case", case), ("entry", path), ("plug", plug)]:
+    for name, solid in [("case", case), ("entry", path), ("side key", button_path), ("plug", plug)]:
         overlap = figure ^ solid
         assert overlap.status() == md.Error.NoError and overlap.is_empty(), (
             name,
@@ -42,6 +54,16 @@ def check_clearance(mesh, model):
     gap = axial[(z > 0) & (radial < r)].min() - d
     assert rim > 0 and gap > 0
     print(f"{model}  {mesh.extents.round(2)} mm  active area margin {rim:.2f} mm  hood gap {gap:.2f} mm")
+
+
+def check_footing(mesh):
+    # The three contact regions are separated by the model's X and Y axes.
+    base = (mesh.triangles[:, :, 2] == 0).all(axis=1)
+    x, y, _ = mesh.triangles_center.T
+    for name, region in [("front foot", x < 0), ("knee", (x > 0) & (y < 0)), ("rear toes", (x > 0) & (y > 0))]:
+        area = mesh.area_faces[base & region].sum()
+        assert area > 0, name
+        print(f"{name} contact area {area:.1f} mm²")
 
 
 def extrusion_center(path):
@@ -81,5 +103,6 @@ if __name__ == "__main__":
     for model in CASES:
         mesh = tr.load(HERE / f"Kage-{model}.stl")
         check_clearance(mesh, model)
+        check_footing(mesh)
         if len(sys.argv) > 1:
             check_balance(mesh, Path(sys.argv[1]) / model / "plate_1.gcode")

@@ -33,6 +33,12 @@ def finish(model, raw):
     tool = envelope(radius + RADIAL, depth + AXIAL, edge)
     result = (body - tool).to_mesh()
     stand = tr.Trimesh(result.vert_properties[:, :3], result.tri_verts, process=False)
+    # Simplification can leave sub-voxel cavities in the remeshed folds.
+    if stand.body_count > 1:
+        shells = stand.split(only_watertight=False)
+        stand = max(shells, key=lambda shell: shell.volume)
+        assert all(shell.is_volume or (shell.is_watertight and -0.01 < shell.volume < 0) for shell in shells)
+        assert sum(shell.is_volume for shell in shells) == 1
     assert stand.is_volume and stand.body_count == 1
     path = HERE / f"Kage-{model}.stl"
     stand.export(path)
