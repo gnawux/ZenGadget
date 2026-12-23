@@ -13,3 +13,5 @@ The first prototype targets two round touch displays, 480 × 480 and 466 × 466,
 Start on Quota. Swipe left or right between pages without automatic rotation. Add model usage and allocation later on a separate page. Do not assume provider data is available yet; keep the first UI usable with mock data.
 
 See the [supported hardware targets](../hardware/supported-boards.md) for board differences and bring-up tests.
+
+The [prism aquarium design](prism-aquarium-design.md) covers the 240 × 240 LCD and tap interaction on the 1.3-C.
