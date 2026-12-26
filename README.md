@@ -23,7 +23,7 @@ The 2.8-inch LCD defaults to a daylight theme with a pale blue sky, deeper blue 
 
 ![Concept render of the ZenMux octopus stand with black eyes, shown from the front and rear and with the LCD removed](enclosure/esp32-s3-touch-lcd-2.8c-zenmux-octopus-stand/concept.jpg)
 
-The ZenMux octopus holds the LCD above its six feet. A channel behind one arm guides the USB-C cable toward the back of the stand. The raised eyes are modeled for single-color PLA+ printing. [Model and design notes](enclosure/esp32-s3-touch-lcd-2.8c-zenmux-octopus-stand/README.md)
+Two tapered tentacles curl around the off-center display. The right arm hides the USB-C plug from the front, with three retainers guiding the cable down to the desk. The raised eyes print in a single color. The OrcaSlicer project uses pink PETG. [Model and design notes](enclosure/esp32-s3-touch-lcd-2.8c-zenmux-octopus-stand/README.md)
 
 ## Kage Stand for the 1.75-Inch AMOLED Displays
 

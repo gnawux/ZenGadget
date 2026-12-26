@@ -2,6 +2,9 @@
 from pathlib import Path
 from math import sin, cos, radians, pi
 import bpy as b
+import bmesh
+import numpy as np
+from mathutils.bvhtree import BVHTree
 from mathutils import Vector, Matrix
 from PIL import Image, ImageDraw, ImageFont
 import tempfile
@@ -14,8 +17,20 @@ scene.unit_settings.system = 'METRIC'
 scene.unit_settings.scale_length = .001
 scene.unit_settings.length_unit = 'MILLIMETERS'
 tilt = radians(12)
-center = Vector((0, 6, 122))
+# Offset right and rotate the PCB clockwise as viewed from the front.
+offset = 18
+clockwise = 30
+center = Vector((offset, 6, 124))
 rot = Matrix.Rotation(-tilt, 3, 'X')
+board_rotation = Matrix.Rotation(radians(clockwise), 3, 'Y')
+board_frame = rot @ board_rotation
+
+def board(x, depth, height):
+    return center + board_frame @ Vector((x, depth, height))
+
+def rim(angle, radius, depth):
+    return board(radius*sin(radians(angle)), depth, radius*cos(radians(angle)))
+
 def screen(x, depth, height):
     return center + rot @ Vector((x,depth,height))
 
@@ -29,7 +44,7 @@ def material(name, color, rough=.46, metal=0):
     m.diffuse_color = (*color,1)
     return m
 
-pink = material('Coral PLA',(.94,.183,.175))
+pink = material('Pink PETG',(.98,.29,.40))
 black = material('Ink',(.006,.009,.019),.24)
 glass = material('Cover glass',(.004,.007,.013),.16,.22)
 navy = material('PCB',(.009,.044,.105))
@@ -62,6 +77,7 @@ def tube(points, mat=pink):
     c.use_fill_caps=True
     spline=c.splines.new('BEZIER')
     spline.bezier_points.add(len(points)-1)
+    spline.radius_interpolation = "LINEAR"
     for p,(at,r) in zip(spline.bezier_points,points):
         p.co=at
         p.radius=r
@@ -75,19 +91,44 @@ def tube(points, mat=pink):
 parts=[oval((0,-5,43),(25,22,25)),
        tube([((0,-5,42),21.5),((0,-5,27),19.5),((0,-5,12),20)])]
 for sign in (-1,1):
+    # Bring the right rear foot up to meet the cable as it turns onto the desk.
     for a,length in [(24,53),(84,54),(157,58)]:
+        if sign == 1 and a == 157:
+            heel = [((12, 4, 12), 11), ((30, 11, 10), 10),
+                    ((33, 20, 8), 10), ((27, 31, 5), 9.5),
+                    ((23, 43, 3.3), 8), ((20, 52, 3), 6.5),
+                    ((19, 55, 3), 5.5)]
+            parts += [tube(heel), oval(heel[-1][0], (5.5,)*3)]
+            continue
         pts=[]
         for f,da,z,r in [(0,0,14,12),(.42,-5,10,9),(.75,0,4.7,7.1),(.94,7,3.3,4.9),(1,13,4.6,3.7)]:
             t=radians(a+da)
             pts.append(((sign*length*f*sin(t),-length*f*cos(t),z),r))
         parts += [tube(pts),oval(pts[-1][0],(3.7,)*3)]
-    arm=[((sign*x,y,z),r) for x,y,z,r in
-         [(12,4,17,10),(30,9,32,9),(43,3,51,8.7),(48,-1,68,8.5),
-          (54,0,86,8),(51,8,99,7)]]
-    arm += [(screen(sign*42.6*sin(radians(a)),d,42.6*cos(radians(a))),r)
-            for a,d,r in [(112,11,6.6),(100,5.8,5.8),(85,5,5.4),(65,5,5.4),
-                          (45,5,5.4),(25,5,5.4),(8,5,5.4),(-1,5,5.4)]]
-    parts.append(tube(arm))
+    # The two arms share a structural ring behind the glass. Each continues
+    # along its outer edge, tapering all the way into a small upturned tip.
+    if sign == 1:
+        arm = [((12, 5, 14), 14.6), ((29, 11, 15), 14.4),
+               ((37, 3, 24), 14.1), ((39, -7, 37), 13.8),
+               ((34, -18, 52), 13.3), (rim(139, 56, -13), 13.0),
+               (rim(120, 54, -9), 10.3), (rim(103, 52, -3), 8.45),
+               (rim(88, 51, 2), 6.7), (rim(71, 51, 3), 5.2),
+               (rim(57, 51, 3), 4.2), (rim(46, 52, 2), 3.3),
+               (rim(38, 57, 1), 2.8), (rim(38, 63, 1), 2.3),
+               (rim(42, 65, 1), 1.85), (rim(44, 63, 1), 1.6)]
+    else:
+        arm = [((-14, 3, 15), 12.8), ((-34, 7, 29), 11.7),
+               ((-51, 4, 54), 10.5), ((-54, 2, 81), 9.4),
+               ((-46, 4, 108), 8.3), (rim(-106, 53, 5), 7.4),
+               (rim(-90, 51, 4), 6.4), (rim(-73, 51, 3), 5.2),
+               (rim(-59, 51, 2), 4.1), (rim(-49, 52, 2), 3.3),
+               (rim(-42, 56, 1), 2.7), (rim(-41, 61, 1), 2.25),
+               (rim(-44, 65, 1), 1.9), (rim(-47, 64, 1), 1.65)]
+    assert all(a[1] > b[1] for a, b in zip(arm, arm[1:]))
+    parts.extend([tube(arm), oval(arm[-1][0], (arm[-1][1],)*3)])
+
+ring = [(rim(a, 42.6, 5), 5.4) for a in range(-105, 106, 10)]
+parts.append(tube(ring))
 
 def select(objects):
     b.ops.object.select_all(action='DESELECT')
@@ -109,12 +150,13 @@ smooth.iterations=32
 b.ops.object.modifier_apply(modifier=smooth.name)
 for v in body.data.vertices:
     v.co.z=max(v.co.z,-43)
-    local=rot.transposed() @ (body.matrix_world @ v.co-center)
-    if local.z > -17 and local.y < .5:
-        v.co += rot @ Vector((0,.5-local.y,0))
-    radius=(local.x**2+local.z**2)**.5
-    if -2 < local.y < 6 and 32 < radius < 38:
-        v.co += rot @ (Vector((local.x,0,local.z))*(38/radius-1))
+# Discard isolated sub-voxel specks at tangent joints before the booleans.
+clean = bmesh.new()
+clean.from_mesh(body.data)
+bmesh.ops.remove_doubles(clean, verts=list(clean.verts), dist=.001)
+bmesh.ops.delete(clean, geom=[v for v in clean.verts if not v.link_faces], context='VERTS')
+clean.to_mesh(body.data)
+clean.free()
 b.ops.object.shade_smooth()
 # Single-colour relief. Profiles use (horizontal radius, outward distance)
 # relative to the tangent plane on each side of the face, in millimetres.
@@ -157,39 +199,94 @@ for sign in (-1,1):
     eye_feature(sign,[(4.1,-3),(3.95,-1.45),(3.7,.4),(3.48,1.04),
                       (3.1,1.46),(2.55,1.8),(1.8,2.06),(.95,2.24),(.16,2.3)],'UNION')
 
-# Cable centreline in world coordinates. The channel opens towards +Y.
-cable_radius=2.0
-clearance=.6
-route=[screen(38,7,-39), (44,4.9,76), (47,5.3,68),
-       (46,6.5,60),(43,9,51),(38,12.4,42),(33,16,34),
-       (25,24,26),(13,38,15),(2,55,4),(-6,77,2),(-23,200,2)]
-cable=tube([(v,cable_radius) for v in route],rubber)
-cable.name='USB-C • 4 mm'
-from mathutils.geometry import interpolate_bezier
-b.context.view_layer.update()
-knots=cable.data.splines[0].bezier_points
-path=[]
-for i in range(8):
-    a,bp=knots[i],knots[i+1]
-    path.extend(interpolate_bezier(a.co,a.handle_right,bp.handle_left,bp.co,11)[:-1])
-verts,faces=[],[]
-width=cable_radius+clearance
-profile=[(width*cos(j*pi/16),-width*sin(j*pi/16)) for j in range(17)]
-profile.extend([(-width,14),(width,14)])
-n=len(profile)
-for i,pt in enumerate(path):
-    t=path[min(i+1,len(path)-1)]-path[max(0,i-1)]
-    side=Vector((-t.z,0,t.x)).normalized()
-    for u,v in profile:
-        verts.append(pt+side*u+Vector((0,v,0)))
-    if i:
-        for j in range(n):
-            k=n*i+j
-            l=n*i+(j+1)%n
-            faces.append((k-n,l-n,l,k))
-faces.extend([tuple(reversed(range(n))),tuple(range(len(verts)-n,len(verts)))])
-mesh=b.data.meshes.new('Slot tool')
-mesh.from_pydata(verts,[],faces)
+
+# USB-C socket axis runs diagonally downwards in the tilted display plane.
+plug_face = board(26, 7, -27)
+plug_size = (16, 10, 26)
+withdrawal = 12
+plug_axis = board_frame @ Vector((1, 0, -1)).normalized()
+cable_radius = 2.0
+straight_run = 30.0
+slot_clearance = 0.6
+slot_radius = cable_radius + slot_clearance
+
+def cable_path():
+    # Cubics share tangents at the strain relief, the arm and the rear toe.
+    start = np.array(plug_face + straight_run * plug_axis)
+    arm = np.array([38., 4., 29.])
+    slope = np.array([-.25, .47, -.84])
+    toe = np.array([22., 44., 4.8])
+    exit_direction = np.array([-.24, .97, -.035])
+    desk = np.array([14., 79., cable_radius])
+    curves = [
+        (start, start + 14 * np.array(plug_axis), arm - 12*slope, arm),
+        (arm, arm + 15*slope, toe - 20*exit_direction, toe),
+        (toe, toe + 10*exit_direction, desk + [2.2,-12,0], desk),
+    ]
+    points = [np.array(plug_face + (plug_size[2] - 2) * plug_axis)]
+    for p, q, r, s in curves:
+        for t in np.linspace(0, 1, 101, endpoint=False):
+            points.append((1-t)**3*p + 3*(1-t)**2*t*q + 3*(1-t)*t**2*r + t**3*s)
+    points.extend([desk, desk + [-13.2, 72., 0.]])
+    return np.array(points)
+
+path = cable_path()
+# A side-entry channel. Its opening rotates from rear-facing on the arm
+# to upward-facing on the foot. Leave three short ledges above the cable.
+clip_stations = (29, 48, 68)  # arc lengths from the end of the straight run
+
+def groove_tool():
+    points = path[1:-1]
+    lengths = np.r_[0., np.cumsum(np.linalg.norm(np.diff(points,axis=0),axis=1))]
+    verts, faces = [], []
+    for i in range(1, len(points) - 1):
+        point, distance = points[i], lengths[i]
+        if distance < 6 or distance > 115:
+            continue
+        tangent = Vector(points[i+1] - points[i-1]).normalized()
+        opening = Vector((1, 0, 0)).cross(tangent).normalized()
+        across = tangent.cross(opening).normalized()
+        offset = min(abs(distance - station) for station in clip_stations)
+        reach = min(1., max(0., (5.5-offset)/3.0))
+        r = slot_radius
+        lip = -r + (r+.35)*reach
+        profile = [(-r, 0), (-.92*r, -.39*r), (-.71*r, -.71*r),
+                   (-.39*r, -.92*r), (0, -r), (1.1, -r+.18),
+                   (3.55, -1.35), (4.7, -.4), (5.45, .8),
+                   (5.45, 12), (lip, 12), (lip, r+.6),
+                   (lip-.35*reach, r+.15), (-r, r-.05)]
+        n = len(profile)
+        first = len(verts)
+        for j, (x,y) in enumerate(profile):
+            verts.append(Vector(point) + across*float(x) + opening*float(y))
+            if first:
+                k = first+j
+                l = first+(j+1)%n
+                faces.append((k-n,k,l,l-n))
+    faces.extend([tuple(range(n)),tuple(reversed(range(len(verts)-n,len(verts))))])
+    mesh=b.data.meshes.new('Channel')
+    mesh.from_pydata(verts,[],faces)
+    tool_mesh = bmesh.new()
+    tool_mesh.from_mesh(mesh)
+    bmesh.ops.triangulate(tool_mesh, faces=list(tool_mesh.faces))
+    tool_mesh.to_mesh(mesh)
+    tool_mesh.free()
+    return mesh
+
+# Render the same sampled centreline used to carve the groove.
+curve=b.data.curves.new('USB lead','CURVE')
+curve.dimensions='3D'
+curve.bevel_depth=cable_radius
+curve.bevel_resolution=6
+curve.use_fill_caps=True
+line=curve.splines.new('POLY')
+line.points.add(len(path)-1)
+for point, position in zip(line.points, path):
+    point.co=(*position,1)
+cable=b.data.objects.new('USB-C lead',curve)
+scene.collection.objects.link(cable)
+curve.materials.append(rubber)
+mesh=groove_tool()
 tool=b.data.objects.new('Slot tool',mesh)
 scene.collection.objects.link(tool)
 select([body])
@@ -198,6 +295,54 @@ cut.operation='DIFFERENCE'
 cut.object=tool
 b.ops.object.modifier_apply(modifier=cut.name)
 b.data.objects.remove(tool,do_unlink=True)
+# Seat the glass against the arc and cut a concentric recess in the arm.
+b.ops.mesh.primitive_cylinder_add(vertices=256, radius=48.45, depth=40,
+    location=screen(0,-19.46,0), rotation=(pi/2-tilt,0,0))
+recess = b.context.object
+select([body])
+cut = body.modifiers.new('Glass seat', 'BOOLEAN')
+cut.operation = 'DIFFERENCE'
+cut.object = recess
+b.ops.object.modifier_apply(modifier=cut.name)
+b.data.objects.remove(recess, do_unlink=True)
+# The underside of the curved palm sits in front of the plug. Leave a
+# rear-accessible pocket through the whole withdrawal stroke.
+def carve(tool, name):
+    select([body])
+    cut = body.modifiers.new(name, 'BOOLEAN')
+    cut.operation = 'DIFFERENCE'
+    cut.object = tool
+    b.ops.object.modifier_apply(modifier=cut.name)
+    b.data.objects.remove(tool, do_unlink=True)
+
+b.ops.mesh.primitive_cube_add(size=1, location=plug_face + plug_axis*21)
+pocket = b.context.object
+pocket.dimensions = (23, 18, 44)
+b.ops.object.transform_apply(location=False, rotation=False, scale=True)
+pocket.rotation_euler = (board_frame @ Matrix.Rotation(-pi/4, 3, 'Y')).to_euler()
+rounding = pocket.modifiers.new('Entry fillets', 'BEVEL')
+rounding.width = 2
+rounding.segments = 5
+b.ops.object.modifier_apply(modifier=rounding.name)
+carve(pocket, 'Finger relief')
+b.ops.mesh.primitive_cylinder_add(vertices=192, radius=38.1, depth=17,
+    location=screen(0,-2.5,0), rotation=(pi/2-tilt,0,0))
+carve(b.context.object, 'PCB clearance')
+
+# A recessed chevron on the rear arc marks the PCB top, opposite the FPC.
+outline = [(-3.6, 42.1), (0, 45.5), (3.6, 42.1), (3.6, 40.0),
+           (0, 43.4), (-3.6, 40.0)]
+vertices = [board(x, depth, z) for depth in (8.2, 13) for x, z in outline]
+faces = [tuple(reversed(range(6))), tuple(range(6, 12))]
+for i in range(6):
+    j = (i+1) % 6
+    faces.append((i, j, j+6, i+6))
+mesh = b.data.meshes.new('Index mark')
+mesh.from_pydata(vertices, [], faces)
+marker = b.data.objects.new('Top of PCB', mesh)
+scene.collection.objects.link(marker)
+carve(marker, 'FPC alignment')
+
 stand=[o for o in scene.objects if o!=cable]
 
 # Flat adhesive face. Open at the bottom, angle measured from twelve o'clock.
@@ -205,7 +350,7 @@ verts,faces=[],[]
 for i in range(211):
     a=radians(i-105)
     for radius,d in [(39,0),(46,0),(46,5),(39,5)]:
-        verts.append(screen(radius*sin(a),d,radius*cos(a)))
+        verts.append(board(radius*sin(a),d,radius*cos(a)))
     if i:
         for j in range(4):
             k=4*i+j
@@ -228,31 +373,71 @@ b.ops.object.modifier_apply(modifier=join.name)
 b.data.objects.remove(pad,do_unlink=True)
 b.ops.object.transform_apply(location=True,rotation=True,scale=True)
 
-# At the two ends of the groove, triangulation folds tiny slivers back
-# over the opening. Relax only the vertices next to those transitions.
-import bmesh
 bm=bmesh.new()
 bm.from_mesh(body.data)
 bmesh.ops.triangulate(bm,faces=list(bm.faces))
-for point in [(31.58,17.29,36.44),(43.115,4.47,72.41)]:
-    center_point=Vector(point)
-    nearby=[v for v in bm.verts if (v.co-center_point).length < .18]
-    for _ in range(3):
-        bmesh.ops.smooth_vert(bm,verts=nearby,factor=.45,use_axis_x=True,use_axis_y=True,use_axis_z=True)
+# Weld the small boolean slivers at the cable relief and index mark.
+bmesh.ops.remove_doubles(bm, verts=list(bm.verts), dist=.005)
+toe_exit = [v for v in bm.verts if v.co.y > 58 and v.co.z < 4]
+bmesh.ops.remove_doubles(bm, verts=toe_exit, dist=.01)
+# Ease short edges at the recessed mark and the opening of the cable guide.
+seam = [v for v in bm.verts if (v.co - board(3.25, 10.23, 42.43)).length < .09
+        or (v.co - Vector((48, -7.58, 50.1))).length < .09]
+bmesh.ops.smooth_vert(bm, verts=seam, factor=.25,
+                      use_axis_x=True, use_axis_y=True, use_axis_z=True)
 assert all(e.is_manifold and e.is_contiguous for e in bm.edges)
 assert bm.calc_volume(signed=True)>0
+# Test the box swept out by a straight unplugging motion and the seated cable.
+# Both the mesh and the guide are in world-space millimetres after Apply Scale.
+tree = BVHTree.FromBMesh(bm)
+width, depth, length = plug_size
+plug_frame = board_frame @ Matrix.Rotation(-pi/4, 3, 'Y')
+box = [plug_face + plug_frame @ Vector((x, y, z))
+       for z in (0, -(length + withdrawal))
+       for x, y in [(-width/2, -depth/2), (width/2, -depth/2),
+                    (width/2, depth/2), (-width/2, depth/2)]]
+sides = [(j, (j+1)%4, (j+1)%4+4, j+4) for j in range(4)]
+sweep = BVHTree.FromPolygons(box, sides + [(0,1,2,3), (4,5,6,7)])
+assert not tree.overlap(sweep), "USB-C insertion path obstructed"
+min_radius = min(tree.find_nearest(Vector(point))[3] for point in path)
+assert min_radius > cable_radius, "USB-C cable intersects the stand"
 bm.to_mesh(body.data)
 bm.free()
 body.data.update()
 b.ops.wm.stl_export(filepath=str(out/'stand.stl'),export_selected_objects=True,use_scene_unit=False)
 
 
+# Keep a full-size section of the upper retainer for a short fit check.
+def export_clip_sample():
+    sample = body.copy()
+    sample.data = body.data.copy()
+    scene.collection.objects.link(sample)
+    b.ops.mesh.primitive_cube_add(size=1, location=(39, 0, 31))
+    window = b.context.object
+    window.dimensions = (26, 41, 18)
+    b.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    select([sample])
+    crop = sample.modifiers.new('Upper clip', 'BOOLEAN')
+    crop.operation = 'INTERSECT'
+    crop.object = window
+    b.ops.object.modifier_apply(modifier=crop.name)
+    sample.location = (-39, 0, -22)
+    b.ops.wm.stl_export(filepath=str(out/'clip-test.stl'),
+                        export_selected_objects=True, use_scene_unit=False)
+    b.data.objects.remove(window, do_unlink=True)
+    b.data.objects.remove(sample, do_unlink=True)
+    select([body])
+
+
+export_clip_sample()
+
+
 def block(at,size,mat,angle=0,edge=.5):
-    b.ops.mesh.primitive_cube_add(size=1,location=screen(*at))
+    b.ops.mesh.primitive_cube_add(size=1,location=board(*at))
     o=obj('Hardware',mat)
     o.dimensions=size
     b.ops.object.transform_apply(location=False,rotation=False,scale=True)
-    o.rotation_euler=(rot @ Matrix.Rotation(angle,3,'Y')).to_euler()
+    o.rotation_euler=(board_frame @ Matrix.Rotation(angle,3,'Y')).to_euler()
     mod=o.modifiers.new('Edge','BEVEL')
     mod.width=edge
     mod.segments=4
@@ -260,7 +445,7 @@ def block(at,size,mat,angle=0,edge=.5):
     return o
 
 def disk(radius,d,h,mat,x=0,z=0):
-    b.ops.mesh.primitive_cylinder_add(vertices=192,radius=radius,depth=h,location=screen(x,d,z),rotation=(pi/2-tilt,0,0))
+    b.ops.mesh.primitive_cylinder_add(vertices=192,radius=radius,depth=h,location=board(x,d,z),rotation=(pi/2-tilt,0,0))
     o=obj('Round module',mat)
     for p in o.data.polygons:
         p.use_smooth=len(p.vertices)==4
@@ -280,7 +465,8 @@ for s in [-1,1]:
     for i in range(3):
         block((s*17,6.4,1-i*5),(7,2,3),black)
     block((s*23,7,-24),(10,4,8),silver,-s*pi/4)
-block((33,7,-34),(12,7,20),rubber,-pi/4,1.7)
+plug = block((26, 7, -27), plug_size, rubber, -pi/4, 1.7)
+plug.location = plug_face + plug_axis * (plug_size[2] / 2)
 # Illustrative dashboard with the original brand mark.
 im=Image.new('RGB',(800,800),'#cef0ff')
 draw=ImageDraw.Draw(im)
@@ -336,22 +522,22 @@ b.ops.object.camera_add()
 cam=b.context.object
 scene.camera=cam
 cam.data.type='ORTHO'
-cam.data.ortho_scale=207
+cam.data.ortho_scale=217
 cam.data.clip_end=3000
 scene.render.engine='CYCLES'
-scene.cycles.samples=16
+scene.cycles.samples=12
 scene.cycles.use_denoising=True
 scene.cycles.max_bounces=3
 scene.render.resolution_x=1120
 scene.render.resolution_y=1280
 scene.view_settings.view_transform='AgX'
 scene.view_settings.look='AgX - Medium High Contrast'
-for view,pos in [('eyes',(110,-480,102)),('front',(65,-510,165)),('rear',(-120,510,221)),('open',(-93,-520,220)),('guide',(210,510,177))]:
+for view,pos in [('eyes',(110,-480,102)),('front',(0,-510,160)),('rear',(0,510,174)),('open',(-76,-520,221)),('guide',(178,480,228)),('routed',(178,480,228))]:
     # Colour only the raised eye faces for the product views.
     body.data.materials[1]=pink if view=="eyes" else black
     cam.location=pos
-    cam.data.ortho_scale=94 if view=="guide" else 207
-    aim(cam,(32,4,54) if view=="guide" else (0,0,82))
+    cam.data.ortho_scale=142 if view in ("guide","routed") else 229
+    aim(cam,(33,14,48) if view in ("guide","routed") else (offset*.33,0,88))
     for o in hardware:
         o.hide_render=view in ('open','guide')
     if view=="eyes":
