@@ -38,11 +38,13 @@ python monitor_usb_live.py "$board_port" "build/usb-setup-$(date +%Y%m%d-%H%M%S)
 
 Keep this terminal running. The monitor prints `Provisioning relay:` followed by a path such as `/dev/ttys004`. Opening the physical port can reboot the 1.75C and return it to the old Wi-Fi profile. Opening the relay first lets you enter setup after that reset and keep the physical port open.
 
-Once the screen has settled, long-press the status text at the top of any page, including `OFFLINE: RETRY`, until the board restarts and displays `USB SETUP`. If it already shows `USB SETUP` after the relay opened, continue to the next step.
+Once the screen has settled, long-press the status text at the top of any page, including `OFFLINE: RETRY`. On the 1.3-C prism board, hold BOOT for at least 1.2 seconds while the app is running, then release it. Wait for the board to restart and display `USB SETUP`. If it already shows `USB SETUP` after the relay opened, continue to the next step.
 
 ## 4. Save the new network
 
 In a second terminal, repeat step 2 and make sure this terminal already exports `ZENMUX_PLATFORM_KEY`. Replace the example path below with the relay path printed in step 3.
+
+For a first-time encrypted setup, complete the [one-time storage initialization](README.md#remember-live-configuration-opt-in) before running `--remember`.
 
 ```sh
 python provision_usb_live.py --remember /dev/ttys004

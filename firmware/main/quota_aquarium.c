@@ -2,7 +2,10 @@
 
 #include <math.h>
 
-enum { tank_size = 400, center = 200, swim_radius = 155, floor_y = center + swim_radius };
+enum {
+    tank_size = 400, center = 200, swim_radius = 155, floor_y = center + swim_radius,
+    TAP_DURATION_MS = 700, TAP_MAX_WAVE_PX = 4,
+};
 static const float pi = 3.14159265f;
 
 static struct {
@@ -28,6 +31,11 @@ static struct {
     float facing;
     float mood;
     float kick;
+    float tap_wave;
+    float tap_recoil;
+    uint32_t tap_started_at;
+    bool tapping;
+    bool tap_needs_heading;
     int32_t sprite_size;
     uint32_t last_frame;
     unsigned frames;
@@ -107,8 +115,9 @@ static void paint_water(bool surface_only)
     float height_scale = (float)tank.height / tank_size;
     float line = tank.line * height_scale;
     float amplitude = (.7f + 3.2f * sqrtf(tank.level)) * height_scale;
-    int32_t top = (int32_t)floorf(line - amplitude - 2);
-    int32_t bottom = (int32_t)ceilf(line + amplitude + 2);
+    int32_t tap_margin = tank.pager ? 0 : TAP_MAX_WAVE_PX;
+    int32_t top = LV_MAX(0, (int32_t)floorf(line - amplitude - 2) - tap_margin);
+    int32_t bottom = LV_MIN(tank.height - 1, (int32_t)ceilf(line + amplitude + 2) + tap_margin);
     int32_t first = surface_only ? top : 0;
     int32_t last = surface_only ? bottom : tank.height - 1;
     lv_color_t sky = lv_color_hex(tank.palette->sky);
@@ -148,6 +157,7 @@ static void paint_water(bool surface_only)
                 lv_color_t color = water;
                 if (wave_band) {
                     float wave = line + amplitude * sinf((column + .5f) * .029f / scale + tank.wave);
+                    if (tank.tap_wave != 0) wave += tank.tap_wave * sinf(pi * (column + .5f) / tank.diameter);
                     float surface = row + .5f - wave;
                     coverage = fminf(coverage, clamp(surface + .5f, 0, 1));
                     color = lv_color_mix(rim, water, (uint8_t)(210 * clamp(1.5f - fabsf(surface), 0, 1)));
@@ -208,12 +218,13 @@ static void draw_mascot(lv_event_t *event)
     lv_layer_t *layer = lv_event_get_layer(event);
     float rotation = tank.facing + pi / 2;
     pose_t pose = {(area.x1 + area.x2) / 2, (area.y1 + area.y2) / 2, cosf(rotation), sinf(rotation),
-                   1 - .22f * tank.mood - .07f * tank.kick, 1 - .29f * tank.mood + .07f * tank.kick};
+                   1 - .22f * tank.mood - .07f * tank.kick - .13f * tank.tap_recoil,
+                   1 - .29f * tank.mood + .07f * tank.kick - .16f * tank.tap_recoil};
     lv_color_t body = lv_color_hex(tank.palette->body);
     for (int arm = 0; arm < 5; ++arm) {
         int side = arm - 2;
         float phase = fmodf(tank.phase + 1 - arm * .018f, 1);
-        float spread = pulse(phase, .04f, .23f, .44f) * (1 - .88f * tank.mood);
+        float spread = pulse(phase, .04f, .23f, .44f) * (1 - .88f * tank.mood) * (1 - tank.tap_recoil);
         float end_x = side * (6 + 9 * spread + 2 * tank.mood);
         float end_y = 34 - fabsf((float)side) * (4 + 5 * spread) - 6 * tank.mood;
         lv_point_precise_t base = point(&pose, side * 7, 0);
@@ -226,7 +237,9 @@ static void draw_mascot(lv_event_t *event)
     disc(layer, point(&pose, 0, -10), 21 * pose.width, body);
     lv_color_t eyes = lv_color_hex(tank.mood > .5f ? tank.palette->sad_eyes : tank.palette->eyes);
     for (int side = -1; side <= 1; side += 2) {
-        if (tank.mood > .5f) {
+        if (tank.tap_recoil > .55f) {
+            stroke(layer, point(&pose, side * 7, -13), point(&pose, side * 12, -13), 3, eyes);
+        } else if (tank.mood > .5f) {
             stroke(layer, point(&pose, side * 6, -12), point(&pose, side * 13, -9), 3, eyes);
         } else {
             disc(layer, point(&pose, side * 9, -13), 3.5f * pose.width, eyes);
@@ -250,23 +263,36 @@ static float random_fraction(void)
     return lv_rand(0, 10000) / 10000.0f;
 }
 
-static void move_mascot(float ceiling, float mobility, float step)
+static void choose_tap_heading(float ceiling, float floor)
 {
-    tank.y = clamp(tank.y, ceiling, floor_y);
+    const float turn = 2.1f;
+    float clockwise = tank.facing + turn;
+    float counterclockwise = tank.facing - turn;
+    float inward_x = center - tank.x;
+    float inward_y = (ceiling + floor) * .5f - tank.y;
+    float clockwise_room = cosf(clockwise) * inward_x + sinf(clockwise) * inward_y;
+    float counterclockwise_room = cosf(counterclockwise) * inward_x + sinf(counterclockwise) * inward_y;
+    tank.heading = clockwise_room >= counterclockwise_room ? clockwise : counterclockwise;
+    tank.has_heading = true;
+}
+
+static void move_mascot(float ceiling, float floor, float mobility, float step, float turn_rate, float burst_speed)
+{
+    tank.y = clamp(tank.y, ceiling, floor);
     float width = swim_width(tank.y);
     tank.x = clamp(tank.x, center - width, center + width);
     if (mobility > 0 && !tank.has_heading) {
         tank.heading = 2 * pi * random_fraction();
         tank.has_heading = true;
     }
-    float target = mobility > 0 ? tank.heading : -pi / 2 - .2f;
+    float target = mobility > 0 || (!tank.pager && tank.has_heading) ? tank.heading : -pi / 2 - .2f;
     float delta = atan2f(sinf(target - tank.facing), cosf(target - tank.facing));
-    tank.facing += clamp(delta, -1.9f * step, 1.9f * step);
+    tank.facing += clamp(delta, -turn_rate * step, turn_rate * step);
     if (mobility == 0 || fabsf(delta) > .08f) {
         return;
     }
 
-    float distance = step * mobility * (14 + 11 * tank.kick);
+    float distance = step * mobility * (14 + 11 * tank.kick + burst_speed);
     float direction_x = cosf(tank.heading);
     float direction_y = sinf(tank.heading);
     float offset_x = tank.x - center;
@@ -276,8 +302,8 @@ static void move_mascot(float ceiling, float mobility, float step)
                                           offset_x * offset_x - offset_y * offset_y));
     if (tank.rectangular) {
         float side = direction_x == 0 ? INFINITY : (copysignf(swim_radius, direction_x) - offset_x) / direction_x;
-        float floor = direction_y <= 0 ? INFINITY : (floor_y - tank.y) / direction_y;
-        wall = fminf(side, floor);
+        float floor_distance = direction_y <= 0 ? INFINITY : (floor - tank.y) / direction_y;
+        wall = fminf(side, floor_distance);
     }
     float surface = direction_y < 0 ? (ceiling - tank.y) / direction_y : INFINITY;
     float edge = fmaxf(0, fminf(wall, surface));
@@ -285,7 +311,7 @@ static void move_mascot(float ceiling, float mobility, float step)
     tank.x += travel * direction_x;
     tank.y += travel * direction_y;
     if (distance > edge) {
-        float depth = ceiling + (floor_y - ceiling) * (.23f + .54f * random_fraction());
+        float depth = ceiling + (floor - ceiling) * (.23f + .54f * random_fraction());
         float across = center + (random_fraction() - .5f) * swim_width(depth);
         tank.heading = atan2f(depth - tank.y, across - tank.x);
     }
@@ -297,28 +323,49 @@ static void animate(lv_timer_t *timer)
     uint32_t now = lv_tick_get();
     float step = fminf(.08f, (now - tank.last_frame) / 1000.0f);
     tank.last_frame = now;
-    if (!tank.available || lv_tileview_get_tile_active(tank.pager) != tank.page) {
+    if (!tank.available || (tank.pager && lv_tileview_get_tile_active(tank.pager) != tank.page)) {
         return;
     }
     float energy = fminf(1, tank.level / .32f);
     tank.mood = 1 - smooth(.04f, .18f, tank.level);
     tank.phase = fmodf(tank.phase + step * (.10f + .21f * energy), 1);
     tank.kick = pulse(tank.phase, .23f, .42f, .68f) * energy;
-    float ceiling = fminf(floor_y - 13, fmaxf(252, tank.line + 40));
     float mobility = smooth(.07f, .28f, tank.level);
-    move_mascot(ceiling, mobility, step);
+    float floor = floor_y + (tank.pager ? 0 : 22 * (1 - mobility));
+    float ceiling = fminf(floor - 13, fmaxf(252, tank.line + 40));
+    bool was_tapping = tank.tapping;
+    float turn_rate = 1.9f;
+    float burst_speed = 0;
+    if (was_tapping) {
+        float age = lv_tick_elaps(tank.tap_started_at) / (float)TAP_DURATION_MS;
+        tank.tapping = age < 1;
+        tank.tap_recoil = pulse(age, 0, .12f, .35f);
+        if (tank.tap_needs_heading) {
+            choose_tap_heading(ceiling, floor);
+            tank.tap_needs_heading = false;
+        }
+        turn_rate = age < .1f ? 0 : 12;
+        burst_speed = 140 * pulse(age, .25f, .5f, .92f);
+        tank.tap_wave = TAP_MAX_WAVE_PX * smooth(0, .25f, tank.level) *
+                        sinf(4 * pi * age) * (1 - smooth(0, 1, age));
+    }
+    move_mascot(ceiling, floor, mobility, step, turn_rate, burst_speed);
     float x = center + (tank.x - center) * mobility;
-    float y = floor_y + (tank.y - floor_y) * mobility;
+    float y = floor + (tank.y - floor) * mobility;
+    if (was_tapping) {
+        y = fminf(floor + 3, y + 4 * tank.tap_recoil);
+    }
     lv_obj_set_pos(tank.mascot, pixels(x) - tank.sprite_size / 2, rows(y) - tank.sprite_size / 2);
     lv_obj_invalidate(tank.mascot);
 
-    if (!tank.syncing && tank.water_buffer && ++tank.frames % 3 == 0) {
+    if (!tank.syncing && tank.water_buffer && (++tank.frames % 3 == 0 || was_tapping)) {
         tank.wave = fmodf(tank.wave + .17f, 2 * pi);
         paint_water(true);
         lv_area_t band;
         lv_obj_get_coords(tank.water, &band);
-        band.y2 = band.y1 + rows(tank.line + 7);
-        band.y1 += rows(tank.line - 7);
+        int32_t tap_margin = tank.pager ? 0 : TAP_MAX_WAVE_PX;
+        band.y2 = band.y1 + LV_MIN(tank.height - 1, rows(tank.line + 7) + tap_margin);
+        band.y1 += LV_MAX(0, rows(tank.line - 7) - tap_margin);
         if (!tank.rectangular) {
             float edge = fmaxf(0, fabsf(tank.line - center) - 7);
             float half = sqrtf(center * center - edge * edge);
@@ -390,4 +437,13 @@ void quota_aquarium_set(bool available, unsigned percent)
 void quota_aquarium_set_syncing(bool syncing)
 {
     tank.syncing = syncing;
+}
+
+void quota_aquarium_trigger_tap(void)
+{
+    if (tank.available) {
+        tank.tap_started_at = lv_tick_get();
+        tank.tap_needs_heading = true;
+        tank.tapping = true;
+    }
 }

@@ -1,6 +1,6 @@
 # ZenGadget firmware
 
-The offline dashboard uses one LVGL 9.5.0 UI for both round displays. It has no Wi-Fi or provider API integration and does not read credentials. No board or emulator is needed to build it.
+ZenGadget uses LVGL 9.5.0 for the touchscreen dashboard and the 1.3-C prism aquarium. Offline builds use mock data and can be built without a board or emulator.
 
 ## Offline Demo
 
@@ -44,17 +44,17 @@ From the repository root, build the opt-in profile with ESP-IDF v5.5.6 active:
 
 ```sh
 cd firmware
-board=lcd-2.8c  # or amoled-1.75c, amoled-1.75b, amoled-1.8-v2, amoled-2.16
+board=lcd-2.8c  # or amoled-1.75c, amoled-1.75b, amoled-1.8-v2, amoled-2.16, lcd-1.3c
 idf.py -B "build/$board-live" \
   -D "SDKCONFIG=$PWD/build/$board-live/sdkconfig" \
   -D "ZENGADGET_BOARD=$board" -D ZENGADGET_USB_LIVE=ON build
 ```
 
-Use a full `flash` when installing a profile that changes the board's partition table, including the initial encrypted-storage install. When the partition table already on the board matches the new build and the HMAC key slot is the same, use `app-flash` to preserve the saved configuration.
+Install the partition table when switching to a profile that needs a different layout. Use `flash` for a full update, or follow the [1.3-C app and partition update](#13-c-prism-aquarium) to preserve its factory bootloader. When the layout and HMAC slot already match, use `app-flash` to preserve the saved configuration.
 
 Use the [USB Wi-Fi setup guide](wifi-setup.md) to find the serial port, activate Python, and enter `USB SETUP`. For a live build without encrypted storage, use `python provision_usb_live.py PORT` at the guide's provisioning step. The script sends credentials and the host's current time over USB. This mode keeps credentials in RAM and requires provisioning again after a reboot.
 
-The board refreshes all three pages immediately and then once per minute. The Quota aquarium uses the real 5-hour remaining quota and stays hidden until a quota is available. The status label shows `ZenMux: Syncing` during a refresh; tap `ZenMux: Refresh` to refresh sooner. Refreshes do not overlap. Each cycle makes up to five read-only GETs to `https://zenmux.dev` with TLS certificate and hostname validation and no redirects: subscription detail, PayGo balance, cost, and two daily usage queries. Cost and usage require a personal Management API Key.
+The touchscreen dashboard refreshes its three pages after setup and then once per minute. The aquarium appears when a 5-hour quota is available. Tap the status label to refresh sooner. Each cycle makes up to five read-only GETs to `https://zenmux.dev` for subscription detail, PayGo balance, cost, and two daily usage queries. Requests use TLS certificate and hostname validation with redirects disabled. The [1.3-C](#13-c-prism-aquarium) reads subscription detail only. Refreshes do not overlap. Cost and usage require a personal Management API Key.
 
 - **Account:** USD PayGo balance and metered/fallback charges for the requested billing date. A null charge total displays as `--`.
 - **Requests:** Reported calls across the 24 hourly slots ending at the newest report. Gaps remain unknown, not zero; the total covers only reported hours. The board selects the current and previous query dates from its UTC clock; ZenMux's billing time zone is not assumed.
@@ -79,7 +79,7 @@ LVGL draws into a logical framebuffer in PSRAM. Only the updated region is rotat
 
 For any supported board, use a **fresh build directory and SDKCONFIG**. Add `-D ZENGADGET_REMEMBER_CONFIG=ON` and `-D ZENGADGET_HMAC_KEY_ID=0` to the live build command, replacing `0` with an eFuse key slot (0–5) you have verified is unused on that specific board.
 
-Use a full `flash` for the initial install so the dedicated `live_cfg` partition is present. Keep the same slot number when updating the firmware. The listed slot is for a device-generated HMAC key, not the ZenMux API Key.
+Install the partition table for the encrypted-storage build on the first update so the dedicated `live_cfg` partition is present. A full `flash` installs it, or use the board-specific instructions below for the 1.3-C. Keep the same slot number when updating the firmware. The slot holds a device-generated HMAC key.
 
 1. At `USB SETUP`, run `python provision_usb_live.py --init-storage PORT` once and confirm with `INITIALIZE`. This **irreversibly programs one eFuse key block** if it is unused. The board refuses to overwrite an occupied slot with another purpose. Neither flashing by itself nor starting the board programs an eFuse.
 2. Run `python provision_usb_live.py --remember PORT`. Enter the credentials as usual. The board saves the new profile only after joining Wi-Fi and validating the subscription quota over HTTPS. Wait for the script to confirm the encrypted save. Failed validation leaves the previous profile intact.
@@ -113,7 +113,7 @@ Use ESP-IDF **v5.5.6**. From the repository root, with that environment active:
 
 ```sh
 cd firmware
-board=lcd-2.8c  # or amoled-1.75c, amoled-1.75b, amoled-1.8-v2, amoled-2.16
+board=lcd-2.8c  # or amoled-1.75c, amoled-1.75b, amoled-1.8-v2, amoled-2.16, lcd-1.3c
 idf.py -B "build/$board" \
   -D "SDKCONFIG=$PWD/build/$board/sdkconfig" \
   -D "ZENGADGET_BOARD=$board" reconfigure build
@@ -126,6 +126,7 @@ idf.py -B "build/$board" \
 | `amoled-1.75b` | Waveshare ESP32-S3-Touch-AMOLED-1.75-B | `esp32s3` | 16 MB |
 | `amoled-1.8-v2` | Waveshare ESP32-S3-Touch-AMOLED-1.8 V2 (CO5300 / CST820) | `esp32s3` | 16 MB |
 | `amoled-2.16` | Waveshare ESP32-S3-Touch-AMOLED-2.16 (CO5300 / CST9220) | `esp32s3` | 16 MB |
+| `lcd-1.3c` | Waveshare ESP32-S3-LCD-1.3-C prism kit (ST7789V2, SKU 30559) | `esp32s3` | 16 MB |
 
 The 1.75-B and 1.75C images are not interchangeable: their display and touch reset pins differ, and they use separate Waveshare BSPs.
 The 1.8 profile targets the board labeled **1.8 inch AMOLED V2**. The V1 SH8601 / FT3168 combination is not validated by this profile.
@@ -135,6 +136,16 @@ Keep a separate build directory and generated `sdkconfig` for each profile. If y
 The application image is `build/<profile>/zengadget.bin`. To flash and monitor, use the same profile and configuration arguments with `-p PORT reconfigure flash monitor`. See the [hardware checklist](../hardware/supported-boards.md#on-device-acceptance-checklist) for verified behavior and remaining on-device checks.
 
 The AMOLED boards share the AXP2101 monitor. The round boards use Waveshare BSP 3.0.1 for the 1.75C and 3.0.2 for the 1.75-B. The 1.8 V2 and 2.16 use BSP 2.0.3 and 2.0.2, respectively, to initialize panel and touch. They share the SPI LVGL port and QMI8658 rotation worker. The 2.8C uses the ST7701 initialization values and RGB timings from Waveshare, with Espressif's GT911 driver and LVGL adapter.
+
+### 1.3-C prism aquarium
+
+The `lcd-1.3c` profile is a 240 × 240 quota aquarium using the 2.8C Day palette. Tap the assembled prism lightly to trigger a ripple and an octopus reaction. Press and release BOOT while the offline app runs to cycle through 68%, 100%, 50%, 10%, and 0% mock quota. An accepted tap logs its peak acceleration on the CH343P serial port at 115200 baud. [Design and calibration plan](../docs/prism-aquarium-design.md)
+
+The live build reads `subscription/detail` from `zenmux.dev` once per minute. Press and release BOOT to refresh sooner. When the screen shows `USB SETUP`, run `python provision_usb_live.py PORT` using the CH343P serial port. The Key comes from `ZENMUX_PLATFORM_KEY` in the provisioning terminal. In the RAM-only build, provisioning is required again after a reboot.
+
+The [encrypted-storage build](#remember-live-configuration-opt-in) adds a 24 KiB `live_cfg` partition at `0x400000` after the factory partitions. Initialize storage once, then provision with `--remember`. To change Wi-Fi later, hold BOOT for at least 1.2 seconds while the app is running, then release it. Wait for the board to reboot into `USB SETUP`.
+
+On a factory unit, back up and verify the full 16 MB flash before the first write. On the tested partition layout, the only app slot is `app0` at `0x10000` (3 MiB). For the first encrypted-storage install, write the generated partition table at `0x8000` and app at `0x10000` to preserve the factory bootloader and data partitions. Subsequent firmware updates with the same partition table only need the app slot. Use 230400 baud if the bridge is unstable at higher rates.
 
 ## Vendor demo baseline
 

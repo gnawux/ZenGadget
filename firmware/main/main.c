@@ -3,6 +3,11 @@
 #include "board.h"
 #include "dashboard.h"
 
+#ifdef ZENGADGET_PRISM
+#include "prism_board.h"
+#include "quota_aquarium.h"
+#endif
+
 #ifdef ZENGADGET_USB_LIVE
 #include "usb_live.h"
 #endif
@@ -33,6 +38,9 @@ void app_main(void)
 #ifdef ZENGADGET_AMOLED_SQUARE
     dashboard_use_square_amoled();
 #endif
+#ifdef ZENGADGET_PRISM
+    dashboard_use_prism();
+#endif
 #ifdef ZENGADGET_USB_LIVE
     ESP_LOGI("zengadget", "Starting USB live test (%s)", ZENGADGET_BOARD);
     board_show_dashboard(usb_live_dashboard_create);
@@ -40,6 +48,9 @@ void app_main(void)
 #else
     ESP_LOGI("zengadget", "Starting offline dashboard (%s)", ZENGADGET_BOARD);
     board_show_dashboard(dashboard_create);
+#endif
+#ifdef ZENGADGET_PRISM
+    board_start_prism_controls(quota_aquarium_trigger_tap, dashboard_prism_button);
 #endif
     board_monitor_battery(dashboard_set_battery);
 }

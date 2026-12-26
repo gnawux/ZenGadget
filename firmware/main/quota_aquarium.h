@@ -15,3 +15,4 @@ typedef struct {
 void quota_aquarium_create(lv_obj_t *page, lv_obj_t *pager, const quota_aquarium_palette_t *palette, bool rectangular);
 void quota_aquarium_set(bool available, unsigned percent);
 void quota_aquarium_set_syncing(bool syncing);
+void quota_aquarium_trigger_tap(void);

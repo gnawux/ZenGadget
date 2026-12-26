@@ -4,7 +4,7 @@ English · [简体中文](features.zh-CN.md)
 
 ## Quota aquarium
 
-The waterline shows how much of the current **5-hour quota** remains. As the tank runs low, the ZenMux octopus swims in a smaller space. The same page shows the reset countdown and the remaining **7-day quota** as text.
+The waterline shows how much of the current **5-hour quota** remains. As the tank runs low, the ZenMux octopus swims in a smaller space. The aquarium shows the reset countdown, and the touchscreen layout also shows the remaining **7-day quota**.
 
 [![The 1.75C aquarium with the octopus swimming at 68% quota remaining](media/aquarium-offline.jpg)](https://github.com/gnawux/ZenGadget/releases/download/media-v1/aquarium-offline.mp4)
 
@@ -12,11 +12,15 @@ The waterline shows how much of the current **5-hour quota** remains. As the tan
 
 ## Day and night palettes
 
-The 2.8C LCD uses a pale blue background, deeper blue water, and a coral-pink octopus. The AMOLED boards use a dark background and a white octopus. Both palettes are available in the offline demo and the live dashboard.
+The 2.8C and 1.3-C LCDs use a pale blue background, deeper blue water, and a coral-pink octopus. The AMOLED boards use a dark background and a white octopus. Both palettes are available offline and with live data.
 
 [![The dark 1.75C AMOLED next to the light 2.8C LCD on its printed octopus stand, both at 11% remaining](media/lcd-amoled-palette-comparison.jpg)](https://github.com/gnawux/ZenGadget/releases/download/media-v1/lcd-amoled-palette-comparison.jpg)
 
 Both tanks are low at 11% of the 5-hour quota. The 7-day quota reads 70% on the same page.
+
+## Tap the prism aquarium
+
+The 1.3-C shows the quota and reset countdown through its prism. A light tap makes the water ripple. The octopus tucks its arms, turns about 120°, and darts along its new heading when the water is deep enough. [Prism aquarium design](prism-aquarium-design.md)
 
 ## Automatic screen rotation
 
@@ -39,7 +43,7 @@ The [1.8 V2 flip video](https://github.com/gnawux/ZenGadget/releases/download/me
 
 ## Three swipeable dashboard pages
 
-Swipe left or right to move between the quota aquarium, the PayGo balance and billing-day charges, and the hourly request chart. The chart covers the 24 hours ending at the latest report and shows the reported total and hourly peak.
+On a touchscreen board, swipe left or right to move between the quota aquarium, the PayGo balance and billing-day charges, and the hourly request chart. The chart covers the 24 hours ending at the latest report and shows the reported total and hourly peak.
 
 [![The live 1.75C dashboard on the 24-hour requests page](media/dashboard-live.jpg)](https://github.com/gnawux/ZenGadget/releases/download/media-v1/dashboard-live.mp4)
 
@@ -47,7 +51,7 @@ Swipe left or right to move between the quota aquarium, the PayGo balance and bi
 
 ## Live sync over Wi-Fi
 
-The live firmware refreshes ZenMux data once a minute. Tap the status text to refresh sooner. Boards with an encrypted profile can reconnect on power-up and refresh independently of the computer. [USB Wi-Fi setup](../firmware/wifi-setup.md)
+The live firmware refreshes ZenMux data once a minute. Tap the status text on touchscreens or press BOOT on the 1.3-C to refresh sooner. Boards with an encrypted profile can reconnect on power-up and refresh independently of the computer. [USB Wi-Fi setup](../firmware/wifi-setup.md)
 
 The [live dashboard clip](https://github.com/gnawux/ZenGadget/releases/download/media-v1/dashboard-live.mp4) shows the pages after a successful sync.
 
@@ -57,4 +61,4 @@ The 2.8C has a matching desktop stand shaped like the ZenMux octopus. Two arms h
 
 [![Five ZenGadget boards together, with the round 2.8C LCD lit on the printed octopus stand and the square 2.16 AMOLED lit beside it](media/board-lineup-octopus-stand.jpg)](https://github.com/gnawux/ZenGadget/releases/download/media-v1/board-lineup-octopus-stand.jpg)
 
-All five boards are in the photo. The round 2.8C LCD is USB-powered on the printed stand. The square 2.16 AMOLED beside it is running on battery.
+The photo shows the five original boards. The round 2.8C LCD is USB-powered on the printed stand. The square 2.16 AMOLED beside it is running on battery.

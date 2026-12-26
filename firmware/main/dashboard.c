@@ -38,6 +38,7 @@ static struct {
     int32_t diameter;
     int32_t height;
     bool square_amoled;
+    bool prism;
     bool rectangular;
     unsigned scenario;
     uint32_t started_at;
@@ -184,18 +185,22 @@ static void page_heading(lv_obj_t *page, const char *title, int32_t center_y)
 
 static const dashboard_snapshot_t *current_data(void)
 {
-    return ui.request_refresh ? &ui.live_data : &mock_scenarios[ui.scenario].data;
+    return ui.request_refresh ? &ui.live_data : &mock_scenarios[ui.prism ? 0 : ui.scenario].data;
 }
 
 static bool data_is_stale(void)
 {
-    return ui.request_refresh ? ui.live_data_stale : mock_scenarios[ui.scenario].stale;
+    return ui.request_refresh ? ui.live_data_stale : !ui.prism && mock_scenarios[ui.scenario].stale;
 }
 
 static void refresh_countdown(lv_timer_t *timer)
 {
     (void)timer;
     const dashboard_snapshot_t *snapshot = current_data();
+    if (ui.prism && !snapshot->has_five_hour) {
+        lv_label_set_text(ui.reset, "");
+        return;
+    }
     if (snapshot->window == WINDOW_UNKNOWN || data_is_stale()) {
         lv_label_set_text(ui.reset, "Reset time unavailable");
     } else if (snapshot->window == WINDOW_NOT_STARTED) {
@@ -206,8 +211,13 @@ static void refresh_countdown(lv_timer_t *timer)
             lv_label_set_text(ui.reset, "Awaiting next window");
         } else {
             unsigned remaining = snapshot->reset_seconds - elapsed;
-            lv_label_set_text_fmt(ui.reset, "Resets in %02u:%02u:%02u",
-                                  remaining / 3600, remaining / 60 % 60, remaining % 60);
+            if (ui.prism) {
+                lv_label_set_text_fmt(ui.reset, "Resets in %02u:%02u",
+                                      remaining / 3600, remaining / 60 % 60);
+            } else {
+                lv_label_set_text_fmt(ui.reset, "Resets in %02u:%02u:%02u",
+                                      remaining / 3600, remaining / 60 % 60, remaining % 60);
+            }
         }
     }
 }
@@ -225,7 +235,9 @@ static void refresh_status_labels(void)
 {
     bool stale = data_is_stale();
     bool live = ui.request_refresh != NULL;
-    for (unsigned page = 0; page < PAGE_COUNT; ++page) {
+    if (ui.prism && !live) return;
+    unsigned page_count = ui.prism ? 1 : PAGE_COUNT;
+    for (unsigned page = 0; page < page_count; ++page) {
         uint32_t color = stale ? palette->warning : palette->secondary;
         if (live) {
             static const char *const labels[] = {
@@ -238,7 +250,11 @@ static void refresh_status_labels(void)
                 [DASHBOARD_LIVE_USB_SETUP] = "USB SETUP",
                 [DASHBOARD_LIVE_SETUP_FAILED] = "SETUP FAILED",
             };
-            lv_label_set_text(ui.scenario_labels[page], labels[ui.live_status]);
+            const char *text = labels[ui.live_status];
+            if (ui.prism && (ui.live_status == DASHBOARD_LIVE_IDLE || ui.live_status == DASHBOARD_LIVE_READY)) {
+                text = "ZenMux: Live";
+            }
+            lv_label_set_text(ui.scenario_labels[page], text);
             if (ui.live_status == DASHBOARD_LIVE_PARTIAL || ui.live_status == DASHBOARD_LIVE_ERROR ||
                 ui.live_status == DASHBOARD_LIVE_SETUP_FAILED) {
                 color = palette->warning;
@@ -260,20 +276,21 @@ static void refresh_dashboard(void)
     refresh_status_labels();
     quota_aquarium_set(snapshot->has_five_hour, snapshot->five_hour_percent);
     lv_obj_set_style_text_color(ui.quota, lv_color_hex(quota_color), 0);
-    bool low_week = snapshot->has_seven_day && !stale && snapshot->seven_day_percent <= 10;
-    lv_obj_set_style_text_color(ui.weekly, lv_color_hex(low_week ? palette->warning : palette->secondary), 0);
     if (snapshot->has_five_hour) {
         lv_label_set_text_fmt(ui.quota, "%u%%", snapshot->five_hour_percent);
     } else {
         lv_label_set_text(ui.quota, "--");
     }
+    refresh_countdown(NULL);
+    if (ui.prism) return;
+
+    bool low_week = snapshot->has_seven_day && !stale && snapshot->seven_day_percent <= 10;
+    lv_obj_set_style_text_color(ui.weekly, lv_color_hex(low_week ? palette->warning : palette->secondary), 0);
     if (snapshot->has_seven_day) {
         lv_label_set_text_fmt(ui.weekly, "7-day: %u%% left%s", snapshot->seven_day_percent, low_week ? "  LOW" : "");
     } else {
         lv_label_set_text(ui.weekly, "7-day quota unavailable");
     }
-    refresh_countdown(NULL);
-
     set_money(ui.balance, snapshot->has_balance, snapshot->balance_cents);
     set_money(ui.today, snapshot->has_cost, snapshot->today_cents);
 
@@ -425,14 +442,57 @@ void dashboard_use_square_amoled(void)
     ui.square_amoled = true;
 }
 
+void dashboard_use_prism(void)
+{
+    ui.prism = true;
+}
+
+void dashboard_prism_button(bool held)
+{
+    if (held) {
+        if (ui.request_setup) ui.request_setup();
+        return;
+    }
+    if (ui.request_refresh) {
+        ui.request_refresh();
+        return;
+    }
+    static const unsigned levels[] = {68, 100, 50, 10, 0};
+    ui.scenario = (ui.scenario + 1) % (sizeof(levels) / sizeof(levels[0]));
+    unsigned percent = levels[ui.scenario];
+    lv_label_set_text_fmt(ui.quota, "%u%%", percent);
+    lv_obj_set_style_text_color(ui.quota, lv_color_hex(percent < 10 ? palette->warning : palette->accent), 0);
+    quota_aquarium_set(true, percent);
+}
+
+static void create_prism_quota(void)
+{
+    bool live = ui.request_refresh != NULL;
+    lv_obj_set_style_bg_color(ui.screen, lv_color_hex(palette->background), 0);
+    quota_aquarium_create(ui.screen, NULL, &palette->aquarium, true);
+    if (live) {
+        ui.scenario_labels[0] = label(ui.screen, "", LV_FONT_DEFAULT, palette->secondary, 240, 22);
+    }
+    label(ui.screen, "5-HOUR QUOTA", &lv_font_montserrat_20, palette->foreground, 240, live ? 53 : 36);
+    ui.quota = label(ui.screen, "", &lv_font_montserrat_36, palette->accent, 240, live ? 101 : 87);
+    ui.reset = label(ui.screen, "", &lv_font_montserrat_20, palette->foreground, 240, live ? 143 : 135);
+    ui.started_at = lv_tick_get();
+    refresh_dashboard();
+    lv_timer_create(refresh_countdown, 1000, NULL);
+}
+
 void dashboard_create_live(lv_display_t *display, void (*request_refresh)(void))
 {
     ui.request_refresh = request_refresh;
     ui.diameter = lv_display_get_horizontal_resolution(display);
     ui.height = lv_display_get_vertical_resolution(display);
     ui.rectangular = ui.square_amoled || ui.height > ui.diameter;
-    palette = !ui.rectangular && ui.diameter == 480 ? &day : &night;
+    palette = ui.prism || (!ui.rectangular && ui.diameter == 480) ? &day : &night;
     ui.screen = lv_display_get_screen_active(display);
+    if (ui.prism) {
+        create_prism_quota();
+        return;
+    }
     lv_obj_t *pager = lv_tileview_create(ui.screen);
     lv_obj_set_scrollbar_mode(pager, LV_SCROLLBAR_MODE_OFF);
     lv_obj_set_style_bg_color(pager, lv_color_hex(palette->background), 0);
@@ -455,7 +515,7 @@ void dashboard_create(lv_display_t *display)
 void dashboard_set_live_status(dashboard_live_status_t status, const dashboard_snapshot_t *data)
 {
     ui.live_status = status;
-    quota_aquarium_set_syncing(status == DASHBOARD_LIVE_REFRESHING);
+    quota_aquarium_set_syncing(status == DASHBOARD_LIVE_REFRESHING && !ui.prism);
     if (status == DASHBOARD_LIVE_REFRESHING && !data) {
         refresh_status_labels();
         return;

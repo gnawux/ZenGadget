@@ -88,7 +88,7 @@ def wait_for_result(port, remember=False):
             print("Live dashboard received." if line == b"ZG1 OK" else "Live dashboard received with some fields unavailable.")
             if saved:
                 print("Configuration saved in encrypted storage. It will be loaded on reboot.")
-            print("The board refreshes every minute. Tap the top label to refresh now.")
+            print("The board refreshes every minute.")
             return
         elif line in (b"ZG1 BAD_SETUP", b"ZG1 WIFI_INIT", b"ZG1 FAILED"):
             raise SystemExit("Setup or sync failed. Reboot the board before sending new credentials.")

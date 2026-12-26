@@ -4,7 +4,7 @@
 
 ## 额度鱼缸
 
-水位表示当前 **5 小时窗口**的剩余额度。水位越低，ZenMux 小章鱼能游动的空间越小。同一页还显示重置倒计时和 **7 天窗口**的剩余百分比。
+水位表示当前 **5 小时窗口**的剩余额度。水位越低，ZenMux 小章鱼能游动的空间越小。鱼缸页显示重置倒计时，触屏版还显示 **7 天窗口**的剩余百分比。
 
 [![1.75C 离线演示，剩余额度 68%，小章鱼在水里游动](media/aquarium-offline.jpg)](https://github.com/gnawux/ZenGadget/releases/download/media-v1/aquarium-offline.mp4)
 
@@ -12,11 +12,15 @@
 
 ## 白天与夜间配色
 
-2.8C LCD 使用浅蓝背景、较深的蓝色海水和珊瑚粉章鱼。AMOLED 板使用深色背景和白色章鱼。两种配色都适用于离线演示和联网仪表盘。
+2.8C 和 1.3-C LCD 使用浅蓝背景、较深的蓝色海水和珊瑚粉章鱼。AMOLED 板使用深色背景和白色章鱼。两种配色都适用于离线和联网模式。
 
 [![深色的 1.75C AMOLED 和装在打印章鱼支架上的浅色 2.8C LCD，两块屏都显示剩余 11%](media/lcd-amoled-palette-comparison.jpg)](https://github.com/gnawux/ZenGadget/releases/download/media-v1/lcd-amoled-palette-comparison.jpg)
 
 两块屏的 5 小时额度都只剩 11%，水位贴近缸底。同一页显示 7 天额度还剩 70%。
+
+## 轻敲棱镜鱼缸
+
+透过 1.3-C 的棱镜可以看额度和重置倒计时。轻敲棱镜，水面会晃动，小章鱼缩起腕足、转约 120°。水够深时，它会沿新方向加速游一小段。[棱镜鱼缸设计](prism-aquarium-design.zh-CN.md)
 
 ## 屏幕自动旋转
 
@@ -39,7 +43,7 @@
 
 ## 滑动切换三页数据
 
-左右滑动可以在额度鱼缸、PayGo 余额与账单日费用、调用曲线之间切换。曲线覆盖截至最新上报时的 24 小时，并显示已上报的调用总量和单小时峰值。
+在触屏板上左右滑动，可以在额度鱼缸、PayGo 余额与账单日费用、调用曲线之间切换。曲线覆盖截至最新上报时的 24 小时，并显示已上报的调用总量和单小时峰值。
 
 [![联网版 1.75C 显示过去 24 小时的调用曲线](media/dashboard-live.jpg)](https://github.com/gnawux/ZenGadget/releases/download/media-v1/dashboard-live.mp4)
 
@@ -47,7 +51,7 @@
 
 ## Wi-Fi 联网同步
 
-联网固件每分钟刷新一次 ZenMux 数据，也可以点按状态文字立即刷新。加密保存配置后，板子每次通电会自动连 Wi-Fi，可以脱离电脑独立刷新。[USB 配网指南](../firmware/wifi-setup.zh-CN.md)
+联网固件每分钟刷新一次 ZenMux 数据。触屏板可点按状态文字立即刷新，1.3-C 则短按 BOOT。加密保存配置后，板子每次通电会自动连 Wi-Fi，可以脱离电脑独立刷新。[USB 配网指南](../firmware/wifi-setup.zh-CN.md)
 
 [联网仪表盘视频](https://github.com/gnawux/ZenGadget/releases/download/media-v1/dashboard-live.mp4)展示了同步成功后的三页数据。
 
@@ -57,4 +61,4 @@
 
 [![五块板的合照，圆形 2.8C LCD 亮着装在打印章鱼支架上，旁边亮着的是正方形 2.16 AMOLED](media/board-lineup-octopus-stand.jpg)](https://github.com/gnawux/ZenGadget/releases/download/media-v1/board-lineup-octopus-stand.jpg)
 
-五块板的合照里，圆形 2.8C LCD 装在打印支架上，由 USB 供电。旁边亮着的正方形 2.16 AMOLED 由电池供电。
+合照里是最初的五块板。圆形 2.8C LCD 装在打印支架上，由 USB 供电。旁边亮着的正方形 2.16 AMOLED 由电池供电。

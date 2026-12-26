@@ -10,7 +10,12 @@
 #include <time.h>
 
 #include "dashboard.h"
+#ifdef ZENGADGET_PRISM
+#include "driver/uart.h"
+#include "driver/uart_vfs.h"
+#else
 #include "driver/usb_serial_jtag.h"
+#endif
 #include "esp_check.h"
 #include "esp_crt_bundle.h"
 #include "esp_event.h"
@@ -82,10 +87,61 @@ static __NOINIT_ATTR uint32_t next_boot_mode;
 static const uint32_t setup_mode = 0x5a475553;
 #endif
 
+static esp_err_t setup_serial_init(void)
+{
+#ifdef ZENGADGET_PRISM
+    // The CH343P is wired to the UART0 boot console.
+    const uart_config_t config = {
+        .baud_rate = 115200, .data_bits = UART_DATA_8_BITS, .parity = UART_PARITY_DISABLE,
+        .stop_bits = UART_STOP_BITS_1, .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
+        .source_clk = UART_SCLK_DEFAULT,
+    };
+    esp_err_t result = uart_param_config(UART_NUM_0, &config);
+    if (result == ESP_OK) result = uart_driver_install(UART_NUM_0, 1024, 1024, 0, NULL, 0);
+    if (result == ESP_OK) uart_vfs_dev_use_driver(UART_NUM_0);
+    return result;
+#else
+    usb_serial_jtag_driver_config_t config = USB_SERIAL_JTAG_DRIVER_CONFIG_DEFAULT();
+    config.rx_buffer_size = 1024;
+#ifdef ZENGADGET_USB_DIAGNOSTICS
+    config.tx_buffer_size = 1024;
+#endif
+    return usb_serial_jtag_driver_install(&config);
+#endif
+}
+
+static bool setup_serial_connected(void)
+{
+#ifdef ZENGADGET_PRISM
+    return uart_is_driver_installed(UART_NUM_0);
+#else
+    return usb_serial_jtag_is_connected();
+#endif
+}
+
+static bool setup_serial_read_byte(uint8_t *byte)
+{
+#ifdef ZENGADGET_PRISM
+    return uart_read_bytes(UART_NUM_0, byte, 1, pdMS_TO_TICKS(250)) == 1;
+#else
+    return usb_serial_jtag_read_bytes(byte, 1, pdMS_TO_TICKS(250)) == 1;
+#endif
+}
+
+static int setup_serial_write(const char *record, size_t length, TickType_t wait)
+{
+#ifdef ZENGADGET_PRISM
+    (void)wait;
+    return uart_write_bytes(UART_NUM_0, record, length);
+#else
+    return usb_serial_jtag_write_bytes(record, length, wait);
+#endif
+}
+
 static void serial_status(const char *line)
 {
-    if (usb_serial_jtag_is_connected()) {
-        usb_serial_jtag_write_bytes(line, strlen(line), pdMS_TO_TICKS(100));
+    if (setup_serial_connected()) {
+        setup_serial_write(line, strlen(line), pdMS_TO_TICKS(100));
     }
 }
 
@@ -112,9 +168,9 @@ static bool json_depth_allowed(const char *text, size_t length)
 #ifdef ZENGADGET_USB_DIAGNOSTICS
 static void write_diagnostic(const char *record, TickType_t wait)
 {
-    if (!usb_serial_jtag_is_connected()) return;
+    if (!setup_serial_connected()) return;
     size_t length = strlen(record);
-    if (usb_serial_jtag_write_bytes(record, length, wait) != (int)length) {
+    if (setup_serial_write(record, length, wait) != (int)length) {
         ESP_LOGW(tag, "ZGDIAG WRITE_DROPPED");
     }
 }
@@ -209,7 +265,7 @@ static void log_heap(const char *phase, const char *endpoint, const multi_heap_i
 
 static void log_sync_baseline(unsigned round)
 {
-    if (!usb_serial_jtag_is_connected()) return;
+    if (!setup_serial_connected()) return;
     unsigned wifi_up = (xEventGroupGetBits(link_events) & LINK_UP) != 0;
     multi_heap_info_t internal = internal_heap();
     multi_heap_info_t psram;
@@ -364,7 +420,7 @@ static bool wait_for_setup(wifi_config_t *config, char *key)
     bool overflow = false;
     for (;;) {
         uint8_t byte;
-        if (usb_serial_jtag_read_bytes(&byte, 1, pdMS_TO_TICKS(250)) != 1) continue;
+        if (!setup_serial_read_byte(&byte)) continue;
         if (byte != '\n') {
             if (length >= sizeof(line) - 1 || !byte) overflow = true;
             else if (!overflow && byte != '\r') line[length++] = (char)byte;
@@ -597,7 +653,9 @@ static dashboard_live_status_t fetch_snapshot(const char *key, dashboard_snapsho
         .user_data = response,
     };
     zenmux_session_t session = {.client = esp_http_client_init(&config), .response = response};
+#ifndef ZENGADGET_PRISM
     unsigned success = 0;
+#endif
     if (session.client) {
         char authorization[sizeof("Bearer ") + LIVE_KEY_SIZE];
         snprintf(authorization, sizeof(authorization), "Bearer %s", key);
@@ -608,6 +666,11 @@ static dashboard_live_status_t fetch_snapshot(const char *key, dashboard_snapsho
             cJSON *subscription = get_data(&session, subscription_endpoint);
             time_t sampled_at = time(NULL);
             *quota_valid = zenmux_parse_quota(subscription, sampled_at, snapshot);
+#ifdef ZENGADGET_PRISM
+            *quota_valid = snapshot->has_five_hour && snapshot->window != WINDOW_UNKNOWN;
+            if (subscription && !snapshot->has_five_hour) serial_status("\nZG1 NO_QUOTA\n");
+            release_data(subscription, subscription_endpoint);
+#else
             success += *quota_valid;
             if (subscription && !snapshot->has_five_hour && !snapshot->has_seven_day) serial_status("\nZG1 NO_QUOTA\n");
             release_data(subscription, subscription_endpoint);
@@ -638,6 +701,7 @@ static dashboard_live_status_t fetch_snapshot(const char *key, dashboard_snapsho
                 }
                 zenmux_build_trend(hourly, snapshot);
             }
+#endif
             double elapsed = difftime(time(NULL), sampled_at);
             if (snapshot->window == WINDOW_ACTIVE && elapsed > 0) {
                 snapshot->reset_seconds = elapsed >= snapshot->reset_seconds ? 0 : snapshot->reset_seconds - (unsigned)elapsed;
@@ -646,10 +710,15 @@ static dashboard_live_status_t fetch_snapshot(const char *key, dashboard_snapsho
         esp_http_client_cleanup(session.client);
     }
     free(response);
+#ifdef ZENGADGET_PRISM
+    if (*quota_valid) return DASHBOARD_LIVE_READY;
+    return snapshot->has_five_hour ? DASHBOARD_LIVE_PARTIAL : DASHBOARD_LIVE_ERROR;
+#else
     if (success == 3 + ZENMUX_BILLING_DAYS) return DASHBOARD_LIVE_READY;
     if (snapshot->has_five_hour || snapshot->has_seven_day || snapshot->has_balance ||
         snapshot->has_cost || snapshot->request_buckets) return DASHBOARD_LIVE_PARTIAL;
     return DASHBOARD_LIVE_ERROR;
+#endif
 }
 
 static void live_worker(void *context)
@@ -657,12 +726,7 @@ static void live_worker(void *context)
     (void)context;
     wifi_config_t config = {0};
     char key[LIVE_KEY_SIZE + 1] = {0};
-    usb_serial_jtag_driver_config_t usb = USB_SERIAL_JTAG_DRIVER_CONFIG_DEFAULT();
-    usb.rx_buffer_size = 1024;
-#ifdef ZENGADGET_USB_DIAGNOSTICS
-    usb.tx_buffer_size = 1024;
-#endif
-    esp_err_t result = usb_serial_jtag_driver_install(&usb);
+    esp_err_t result = setup_serial_init();
     if (result != ESP_OK) {
         ESP_LOGE(tag, "USB setup initialization failed: %s", esp_err_to_name(result));
         publish(DASHBOARD_LIVE_SETUP_FAILED, NULL);

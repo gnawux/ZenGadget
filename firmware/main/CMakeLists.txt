@@ -6,9 +6,12 @@ if(ZENGADGET_REMEMBER_CONFIG)
     list(APPEND sources live_storage.c)
 endif()
 idf_component_register(SRCS ${sources} PRIV_REQUIRES log esp_system zengadget_board
-    esp_driver_usb_serial_jtag esp_event esp_http_client esp_netif esp_wifi json mbedtls
+    esp_driver_uart esp_driver_usb_serial_jtag esp_event esp_http_client esp_netif esp_wifi json mbedtls
     efuse esp_partition nvs_flash nvs_sec_provider)
 target_compile_definitions(${COMPONENT_LIB} PRIVATE ZENGADGET_BOARD="${ZENGADGET_BOARD}")
+if(ZENGADGET_BOARD STREQUAL "lcd-1.3c")
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE ZENGADGET_PRISM=1)
+endif()
 if(ZENGADGET_BOARD STREQUAL "amoled-2.16")
     target_compile_definitions(${COMPONENT_LIB} PRIVATE ZENGADGET_AMOLED_SQUARE=1)
 endif()

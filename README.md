@@ -2,7 +2,7 @@
 
 English · [简体中文](README.zh-CN.md)
 
-ZenGadget is an ESP32 desk gadget prototype for checking [ZenMux](https://zenmux.ai) or other AI service usage at a glance. Both boards support a three-page offline demo and an opt-in live dashboard.
+ZenGadget is an ESP32 desk gadget prototype for checking [ZenMux](https://zenmux.ai) quota and usage at a glance. Touchscreen boards use a three-page dashboard, and the 1.3-C prism board uses a single interactive aquarium. Both layouts support mock data and live ZenMux sync.
 
 ## Demos
 
@@ -17,7 +17,7 @@ Both clips were filmed on the 1.75-inch AMOLED prototype. Select a thumbnail to 
 
 See the [round-screen design sketches](docs/round-screen-concept.md) for the original layout concepts.
 
-The 2.8-inch LCD defaults to a daylight theme with a pale blue sky, deeper blue water, and a coral-pink octopus. The 1.75-inch AMOLED keeps the dark theme. Both put the ZenMux logo to the left of the two-line quota heading, above the highest waterline. Try either look with mock data in the [desktop simulator](firmware/README.md#desktop-simulator).
+The 2.8C and 1.3-C LCDs use a pale blue sky, deeper blue water, and a coral-pink octopus. The AMOLED displays use a dark theme. On the 1.3-C, a light tap on the prism ripples the water and makes the octopus turn and dart away. [Prism aquarium design](docs/prism-aquarium-design.md) · [Desktop simulator](firmware/README.md#desktop-simulator)
 
 ## 3D-Printed Stand for the 2.8-Inch LCD
 
@@ -57,8 +57,9 @@ To connect a board to a new network, follow the [USB Wi-Fi setup guide](firmware
 - **Waveshare ESP32-S3-Touch-AMOLED-1.75-B (SKU 31262):** 466 × 466 round AMOLED with a protective case and a separate firmware profile.
 - **Waveshare ESP32-S3-Touch-AMOLED-1.8 V2:** 368 × 448 portrait AMOLED with a battery meter beside the title and automatic 180° rotation.
 - **Waveshare ESP32-S3-Touch-AMOLED-2.16:** 480 × 480 square AMOLED with a dark layout, a battery meter beside the title, and four-way rotation.
+- **Waveshare ESP32-S3-LCD-1.3-C (SKU 30559):** 240 × 240 LCD with a prism cube, QMI8658 tap detection, and CH343P USB provisioning. [Firmware and setup](firmware/README.md#13-c-prism-aquarium)
 
-The three round profiles offer opt-in rotation in 30° steps. The live dashboard has synced on all five boards. The 2.16 passed an on-device four-way rotation and touch check, then saved its encrypted configuration and synced with ZenMux. The 1.8 V2 also corrected its orientation after an upside-down boot. See the [hardware comparison](hardware/board-comparison.md), [acceptance checklist](hardware/supported-boards.md), and [prototype parts list](hardware/prototype-bom.md).
+All six profiles have synced with ZenMux on-device. The three round profiles offer opt-in rotation in 30° steps. The 2.16 passed a four-way rotation and touch check, and the 1.8 V2 corrected its orientation after an upside-down boot. [Hardware comparison](hardware/board-comparison.md) · [Acceptance checklist](hardware/supported-boards.md) · [Prototype parts list](hardware/prototype-bom.md)
 
 ## Next Steps
 

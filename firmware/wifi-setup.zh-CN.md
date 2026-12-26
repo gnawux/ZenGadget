@@ -38,11 +38,13 @@ python monitor_usb_live.py "$board_port" "build/usb-setup-$(date +%Y%m%d-%H%M%S)
 
 保持这个终端运行。脚本会打印 `Provisioning relay:`，后面跟着类似 `/dev/ttys004` 的转发路径。直接打开物理串口可能让 1.75C 重启、回去尝试旧 Wi-Fi。先开转发，等这次重启结束后，再从屏幕进入配网模式。
 
-等画面稳定后，长按任一页面顶部的状态文字，例如 `OFFLINE: RETRY`，直到板子重启并显示 `USB SETUP`。如果启动转发后屏幕已经显示 `USB SETUP`，直接进入下一步。
+等画面稳定后，长按任一页面顶部的状态文字，例如 `OFFLINE: RETRY`。如果用的是 1.3-C 棱镜板，在固件运行时按住 BOOT 至少 1.2 秒再松开。等板子重启并显示 `USB SETUP`。如果启动转发后屏幕已经显示 `USB SETUP`，直接进入下一步。
 
 ## 4. 保存新网络
 
 打开第二个终端，重复第 2 步，并确认这个终端已导出 `ZENMUX_PLATFORM_KEY`。把下面的示例路径替换为第 3 步打印的转发路径。
+
+如果是第一次使用加密保存，先完成[一次性存储初始化](README.md#remember-live-configuration-opt-in)，再执行 `--remember`。
 
 ```sh
 python provision_usb_live.py --remember /dev/ttys004

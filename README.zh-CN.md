@@ -2,7 +2,7 @@
 
 简体中文 · [English](README.md)
 
-ZenGadget 是一个 ESP32 桌面小摆件原型，用来一眼看清 [ZenMux](https://zenmux.ai) 或其他 AI 服务的用量。两款板都支持三页离线演示和可选的联网仪表盘。
+ZenGadget 是一个 ESP32 桌面小摆件，用来一眼看清 [ZenMux](https://zenmux.ai) 的额度和用量。触屏板有三页仪表盘，1.3-C 棱镜板有单页互动鱼缸。两种布局都支持模拟数据和 ZenMux 联网同步。
 
 ## 实机演示
 
@@ -17,7 +17,7 @@ ZenGadget 是一个 ESP32 桌面小摆件原型，用来一眼看清 [ZenMux](ht
 
 最初的页面布局见[圆屏设计概念](docs/round-screen-concept.md)。
 
-2.8 吋 LCD 默认使用白天主题：淡蓝天空、深蓝海水和珊瑚粉小章鱼。1.75 吋 AMOLED 保留深色主题。两款的额度页都将 ZenMux 图标放在双行标题左侧，满水时也不会盖住标题。可以在[桌面模拟器](firmware/README.md#desktop-simulator)里用模拟数据预览两种配色。
+2.8C 和 1.3-C LCD 使用浅蓝背景、较深的蓝色海水和珊瑚粉章鱼，AMOLED 使用深色主题。轻敲 1.3-C 的棱镜，水面会晃动，小章鱼转身游开。[棱镜鱼缸设计](docs/prism-aquarium-design.zh-CN.md) · [桌面模拟器](firmware/README.md#desktop-simulator)
 
 ## 2.8 吋 LCD 的 3D 打印支架
 
@@ -57,8 +57,9 @@ Kage 忍者单膝跪地，双手托住圆屏。掌托按 1.75C 和 1.75-B 的原
 - **微雪 ESP32-S3-Touch-AMOLED-1.75-B（SKU 31262）**：466 × 466 圆形触摸 AMOLED，带保护壳，使用独立固件配置。
 - **微雪 ESP32-S3-Touch-AMOLED-1.8 V2**：368 × 448 竖屏 AMOLED，电量条在标题右侧，支持自动 180° 翻转。
 - **微雪 ESP32-S3-Touch-AMOLED-2.16**：480 × 480 方形 AMOLED，暗色布局，电量条在标题右侧，支持四向旋转。
+- **微雪 ESP32-S3-LCD-1.3-C（SKU 30559）**：240 × 240 LCD 配棱镜，QMI8658 识别轻敲，通过 CH343P 串口配网。[固件与配网说明](firmware/README.md#13-c-prism-aquarium)
 
-三款圆屏固件均可选启用每 30° 一档的自动旋转。五块板都已完成真实数据同步。2.16 已通过四向旋转和触摸实机测试，也已加密保存配置并同步 ZenMux。1.8 V2 已确认倒置开机能自动纠正显示方向。参见[板卡特性对比](hardware/board-comparison.md)、[板卡验收清单](hardware/supported-boards.md)和[首版采购清单](hardware/prototype-bom.md)（英文）。
+六款板都已完成真实数据同步。三款圆屏可选启用每 30° 一档的自动旋转。2.16 已通过四向旋转和触摸实机测试，1.8 V2 已确认倒置开机能纠正显示方向。[板卡特性对比](hardware/board-comparison.md) · [板卡验收清单](hardware/supported-boards.md) · [首版采购清单](hardware/prototype-bom.md)
 
 ## 接下来
 
