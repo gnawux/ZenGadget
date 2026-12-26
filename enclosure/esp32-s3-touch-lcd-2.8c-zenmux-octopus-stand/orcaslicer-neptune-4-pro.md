@@ -1,15 +1,19 @@
 # ELEGOO Neptune 4 Pro · 章鱼支架 OrcaSlicer 切片指南
 
-用 OrcaSlicer 2.5.4 选择“打开项目”，加载 [粉色 PETG 整件工程](ZenMux-2.8C-PETG.3mf)。项目已含模型和切片参数。可先打开[卡位试件工程](clip-test-PETG.3mf)，用实际线材确认侧入手感。两个工程都需要切片后再打印。
+用 OrcaSlicer 2.5.4 选择“打开项目”，加载 [粉色 PETG 整件工程](ZenMux-2.8C-PETG.3mf)。选择加载完整工程，保留工程中的工艺和耗材设置。需要试线时可单独打开[卡位试件工程](clip-test-PETG.3mf)。
+
+1. 在“准备”页核对全局层高 **0.16 mm**、首层 **0.20 mm**。基础预设名称可能仍显示 `0.20mm Standard`，实际层高以“质量”页的数值为准。
+2. 在“支撑”页确认已勾选“启用支撑”，类型为 **Tree (auto)**，样式为 **Tree Slim**，仅从打印板生成。
+3. 点击“切片单盘”，在“预览”中按线型显示“支撑”和“支撑接触层”。自动树枝在切片后生成。若支撑用料为零，重新用“打开项目”加载 3MF，检查上面两项。
 
 ## 本机试切结果
 
-采用 Neptune 4 Pro 0.4 mm 机型和 Standard 工艺，基于 `Elegoo PETG @EN4 Series` 修改。层高 0.2 mm，直线填充 25%，Tree Slim，自动 Brim，独立支撑层高，预设密度 1.25 g/cm³。以下为重新打开 3MF 后的切片统计，尚未实际打印。
+采用 Neptune 4 Pro 0.4 mm 机型和 Standard 工艺，基于 `Elegoo PETG @EN4 Series` 修改。层高 0.16 mm，直线填充 25%，Tree Slim，自动 Brim，独立支撑层高，预设密度 1.25 g/cm³。以下为试切估算。用系统预设重新加载 3MF 后再次切片，生成的打印指令与直接切片一致。整件待实物验证。
 
 | 工程 | 总耗材 | 其中支撑 | 预计耗时 |
 | --- | ---: | ---: | ---: |
-| [整件](stand.stl) | 146.4 g | 21.6 g | 7 小时 53 分 |
-| [卡位试件](clip-test.stl) | 7.3 g | 0.09 g | 23 分 |
+| [整件](ZenMux-2.8C-PETG.3mf) | 145.3 g | 19.7 g | 9 小时 17 分 |
+| [卡位试件](clip-test-PETG.3mf) | 7.3 g | 0.06 g | 29 分 |
 
 核对纹理 PEI 板和首层热床 **80 °C**。本次检查了起始指令 `M190 S80`、`M109 S250` 和后续 `M104 S245`。若本机使用其他类型的打印板，请复查对应温度。Release 中的 [旧版 G-code](https://github.com/gnawux/ZenGadget/releases/download/media-v1/stand-neptune-4-pro-orcaslicer.zip) 仅适用于旧版短槽支架。
 
@@ -30,9 +34,9 @@
 
 | 分组 | 设置 | 建议初值 |
 | --- | --- | --- |
-| 质量 | 层高 / 首层层高（Layer height / First layer height） | 0.20 / 0.20 mm |
+| 质量 | 层高 / 首层层高（Layer height / First layer height） | 0.16 / 0.20 mm |
 | 强度 | 墙层数（Wall loops） | 3 |
-| 强度 | 顶部 / 底部壳体层数（Top / Bottom shell layers） | 各 5 层，按 0.20 mm 层高约为 1 mm |
+| 强度 | 顶部 / 底部壳体层数（Top / Bottom shell layers） | 各 5 层，最小厚度分别为 1.0 / 0.8 mm |
 | 强度 | 稀疏填充密度 / 图案（Sparse infill density / pattern） | 25% / Rectilinear |
 | 支撑 | 启用支撑（Enable support） | 开启 |
 | 支撑 | 类型 / 样式（Type / Style） | Tree (auto) / Tree Slim |
@@ -50,7 +54,7 @@
 
 ## 逐层验看支撑
 
-点击“切片单盘”（Slice plate），在“预览”（Preview）中选择“线型”（Line Type），用右侧层滑块从下往上检查。下表按 Tree Slim 试切中的支撑接触层高度定位。独立支撑层高开启时，按 Z 高度查找。
+点击“切片单盘”（Slice plate），在“预览”（Preview）中选择“线型”（Line Type），用右侧层滑块从下往上检查。下表按 Tree Slim 试切中的模型与支撑路径高度定位。独立支撑层高开启时，按 Z 高度查找。
 
 | 离平台高度 | 观察重点 | 需要调整时 |
 | --- | --- | --- |

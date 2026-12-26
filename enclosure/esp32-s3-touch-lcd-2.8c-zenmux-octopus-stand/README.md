@@ -2,7 +2,7 @@
 
 [返回支架与外壳索引](../README.md)
 
-**试打状态**　B 版已用 Neptune 4 Pro 的 OrcaSlicer 配置完成试切，待实物打印和装配验证。可以先用实际 USB-C 线测试卡位，整件预计约 7 小时 53 分。[卡位试件 3MF（约 23 分钟）](clip-test-PETG.3mf) · [整件 3MF](ZenMux-2.8C-PETG.3mf)
+**试打状态**　B 版试件已试打，整件待打印与装配验证。Neptune 4 Pro 的 OrcaSlicer 工程采用 **0.16 mm 层高、0.20 mm 首层与自动树状支撑**，整件预计 9 小时 17 分。[整件 3MF](ZenMux-2.8C-PETG.3mf) · [卡位试件 3MF（约 29 分钟）](clip-test-PETG.3mf) · [支撑预览](orcaslicer-support-preview.png)
 
 ![装机正面、背面和空架](concept.jpg)
 
@@ -38,7 +38,7 @@ A 左偏 9 mm，姿态较对称。C 右偏 48 mm，伸展感最强。A 和 C 只
 
 ### 先试线，再整件打印
 
-先用实际耗材按原方向、100% 比例切片 [clip-test.stl](clip-test.stl)。这是从右臂上方卡位截出的 18 mm 高试件。用下方 OrcaSlicer 参数试切约 23 分钟、7.3 g，也可直接打开[粉色 PETG 试件工程](clip-test-PETG.3mf)。清掉槽口的支撑，试试实际线材能否侧移入槽、贴住槽底并由挡片挡住。整件请用 [stand.stl](stand.stl)。
+先用实际耗材按原方向、100% 比例切片 [clip-test.stl](clip-test.stl)。这是从右臂上方卡位截出的 18 mm 高试件。用下方 OrcaSlicer 参数试切约 29 分钟、7.3 g，也可直接打开[粉色 PETG 试件工程](clip-test-PETG.3mf)。清掉槽口的支撑，试试实际线材能否侧移入槽、贴住槽底并由挡片挡住。整件请用 [stand.stl](stand.stl)。
 
 1. 先插紧 USB-C 直头，让接头和尾套沿插口方向自然伸出。
 2. 从背面看，三个卡位都从左侧宽口放线，再向右侧移到挡片下方。由上到下依次装入，保留接头附近的弯曲余量。挡片和支架一体打印，装线时只移动线材。
@@ -52,7 +52,7 @@ A 左偏 9 mm，姿态较对称。C 右偏 48 mm，伸展感最强。A 和 C 只
 
 ## 按打印机和切片工具选择指南
 
-两份指南按 0.4 mm 喷嘴、1.75 mm 粉色 PETG、0.2 mm 层高和 25% 填充编写。可下载 [OrcaSlicer 整件工程](ZenMux-2.8C-PETG.3mf) 或使用 [STL](stand.stl) 自行切片。角度列均指触发支撑的悬垂角。
+两份指南均采用 0.4 mm 喷嘴、1.75 mm 粉色 PETG 和 25% 填充。OrcaSlicer 使用 0.16 mm 层高，Cura 的试切数据和下方重心估算采用 0.20 mm 层高。可下载 [OrcaSlicer 整件工程](ZenMux-2.8C-PETG.3mf) 或使用 [STL](stand.stl) 自行切片。角度列均指触发支撑的悬垂角。
 
 ### 粉色 PETG
 
